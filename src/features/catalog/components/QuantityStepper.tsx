@@ -1,3 +1,4 @@
+import { Minus, Plus } from "lucide-react";
 import { useState } from "react";
 
 interface QuantityStepperProps {
@@ -32,12 +33,12 @@ export function QuantityStepper({
   }
 
   return (
-    <div className="space-y-2">
-      <label htmlFor="product-quantity" className="block font-medium">
+    <div className="space-y-1.5">
+      <label htmlFor="product-quantity" className="block text-xs font-medium text-muted-foreground">
         Số lượng
       </label>
 
-      <div className="flex w-fit items-center rounded-md border">
+      <div className="inline-flex items-center gap-1 rounded-xl border border-border/80 bg-background/80 p-1">
         <button
           type="button"
           aria-label="Giảm số lượng"
@@ -46,9 +47,9 @@ export function QuantityStepper({
             setDraft(null);
             onChange(value - 1);
           }}
-          className="px-3 py-2 disabled:opacity-40"
+          className="flex size-8 items-center justify-center rounded-lg text-foreground transition-colors hover:bg-muted motion-safe:active:scale-95 focus-visible:outline-2 focus-visible:outline-ring disabled:pointer-events-none disabled:opacity-40"
         >
-          −
+          <Minus aria-hidden="true" className="size-3.5" />
         </button>
 
         <input
@@ -65,7 +66,7 @@ export function QuantityStepper({
           onKeyDown={(event) => {
             if (event.key === "Enter") event.currentTarget.blur();
           }}
-          className="w-14 appearance-[textfield] bg-transparent text-center outline-none disabled:opacity-60 [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none"
+          className="w-12 appearance-[textfield] bg-transparent text-center text-sm font-semibold tabular-nums outline-none disabled:opacity-60 [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none"
         />
 
         <button
@@ -76,9 +77,9 @@ export function QuantityStepper({
             setDraft(null);
             onChange(value + 1);
           }}
-          className="px-3 py-2 disabled:opacity-40"
+          className="flex size-8 items-center justify-center rounded-lg text-foreground transition-colors hover:bg-muted motion-safe:active:scale-95 focus-visible:outline-2 focus-visible:outline-ring disabled:pointer-events-none disabled:opacity-40"
         >
-          +
+          <Plus aria-hidden="true" className="size-3.5" />
         </button>
       </div>
     </div>

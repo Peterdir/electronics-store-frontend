@@ -1,4 +1,6 @@
+import { AnimatePresence } from "motion/react"
 import { Outlet, useLocation } from "react-router"
+import { StorefrontFooter } from "./StorefrontFooter"
 import { StorefrontHeader } from "./StorefrontHeader"
 import { CompareTray } from "@/features/catalog/components/CompareTray";
 import { useCompare } from "@/features/catalog/compare.store";
@@ -18,22 +20,35 @@ export function StorefrontLayout() {
     return (
         <div
             ref={layoutRef}
-            className="flex min-h-screen flex-col bg-background text-foreground"
-            style={showCompareTray ? { paddingBottom: "var(--compare-tray-height, 272px)" } : undefined}
+            className="relative isolate flex min-h-screen flex-col bg-background text-foreground"
+            style={showCompareTray ? { paddingBottom: "var(--compare-tray-height, 120px)" } : undefined}
         >
+            <div
+                aria-hidden="true"
+                className="pointer-events-none fixed inset-x-0 top-0 -z-10 h-[420px]"
+                style={{
+                    background:
+                        "radial-gradient(ellipse 65% 55% at 50% -10%, rgb(103 232 249 / 0.08), transparent 70%), " +
+                        "radial-gradient(ellipse 45% 45% at 85% 5%, rgb(167 139 250 / 0.06), transparent 70%)",
+                }}
+            />
+
             <StorefrontHeader />
 
-            <main className="mx-auto w-full max-w-7xl flex-1 px-4 py-8 sm:px-6 lg:px-8">
+            <main className="mx-auto w-full max-w-[1400px] flex-1 px-4 py-5 sm:px-6 sm:py-6 lg:px-8">
                 <Outlet />
             </main>
 
-            <footer className="border-t border-border bg-card">
-                <div className="mx-auto w-full max-w-7xl px-4 py-6 text-sm text-muted-foreground sm:px-6 lg:px-8">
-                    Electronics Store
-                </div>
-            </footer>
+            <StorefrontFooter />
 
-            {showCompareTray && <CompareTray onHeightChange={updateCompareTrayHeight} />}
+            <AnimatePresence>
+                {showCompareTray && (
+                    <CompareTray
+                        key="compare-tray"
+                        onHeightChange={updateCompareTrayHeight}
+                    />
+                )}
+            </AnimatePresence>
         </div>
     )
 }
