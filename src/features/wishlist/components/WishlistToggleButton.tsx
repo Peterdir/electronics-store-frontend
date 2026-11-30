@@ -9,9 +9,10 @@ import { useSetWishlist, useWishlistState } from "../queries";
 interface WishlistToggleButtonProps {
   productId: ID;
   productName: string;
+  compact?: boolean;
 }
 
-export function WishlistToggleButton({ productId, productName }: WishlistToggleButtonProps) {
+export function WishlistToggleButton({ productId, productName, compact = false }: WishlistToggleButtonProps) {
   const location = useLocation();
   const navigate = useNavigate();
   const { submit } = useSetWishlist();
@@ -58,13 +59,15 @@ export function WishlistToggleButton({ productId, productName }: WishlistToggleB
       disabled={disabled}
       aria-pressed={authenticated && ready ? selected : undefined}
       aria-label={`${label}: ${productName}`}
-      className="inline-flex min-h-11 items-center justify-center gap-2 rounded-lg border border-border px-3 py-2 text-sm transition-colors hover:bg-muted focus-visible:outline-2 focus-visible:outline-ring disabled:cursor-not-allowed disabled:opacity-50"
+      className={`inline-flex items-center justify-center rounded-lg border border-border font-medium whitespace-nowrap transition-colors hover:border-primary/35 hover:bg-muted focus-visible:outline-2 focus-visible:outline-ring disabled:cursor-not-allowed disabled:opacity-50 ${
+        compact ? "h-8 flex-1 gap-1.5 px-2 text-xs" : "min-h-11 gap-2 px-3 py-2 text-sm"
+      }`}
     >
       <Icon
         aria-hidden="true"
         className={authenticated && ready && selected
-          ? "size-4 shrink-0 fill-current text-rose-500"
-          : "size-4 shrink-0"}
+          ? `${compact ? "size-3.5" : "size-4"} shrink-0 fill-current text-rose-500`
+          : `${compact ? "size-3.5" : "size-4"} shrink-0`}
       />
       <span>{label}</span>
     </button>

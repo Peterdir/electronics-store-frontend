@@ -15,8 +15,8 @@ export function ProductCard({ product }: ProductCardProps) {
     const detailUrl = `/products/${product.id}`;
 
     return (
-        <article className="product-card flex h-full min-w-0 flex-col overflow-hidden rounded-2xl border border-border bg-card transition-colors duration-150 hover:border-primary/50 focus-within:border-primary/60">
-            <div className="aspect-square w-full overflow-hidden bg-muted">
+        <article className="product-card flex h-full min-w-0 flex-col overflow-hidden rounded-2xl border border-border/80 bg-card transition-colors duration-150 hover:border-primary/50 focus-within:border-primary/60">
+            <div className="aspect-[4/3] w-full overflow-hidden bg-muted/70">
                 <Link
                     to={detailUrl}
                     aria-label={`Xem chi tiết ${product.name}`}
@@ -28,32 +28,32 @@ export function ProductCard({ product }: ProductCardProps) {
                         alt={product.name}
                         loading="lazy"
                         onError={() => setImageFailed(true)}
-                        className="product-card-image h-full w-full object-contain p-3"
+                        className="product-card-image h-full w-full object-contain p-2.5"
                     />
                 ) : (
-                    <div className="flex h-full items-center justify-center bg-muted text-sm text-muted-foreground">
+                    <div className="flex h-full items-center justify-center bg-muted text-xs text-muted-foreground">
                         Chưa có ảnh
                     </div>
                 )}
                 </Link>
             </div>
 
-            <div className="flex flex-1 flex-col items-start gap-2 p-4">
-                <p className="text-xs text-muted-foreground">
+            <div className="flex flex-1 flex-col items-start gap-1.5 p-3">
+                <p className="text-[11px] font-medium text-muted-foreground">
                     {product.brandName ?? product.categoryName}
                 </p>
 
-                <Link to={detailUrl} className="line-clamp-2 min-h-12 wrap-anywhere font-medium leading-6 hover:text-primary focus-visible:outline-2 focus-visible:outline-ring">
+                <Link to={detailUrl} className="line-clamp-2 min-h-10 wrap-anywhere text-sm font-medium leading-5 hover:text-primary focus-visible:outline-2 focus-visible:outline-ring">
                     {product.name}
                 </Link>
 
-                <p className="mt-auto pt-2 text-lg font-semibold tabular-nums text-primary">
+                <p className="mt-auto pt-1 text-base font-semibold tabular-nums text-primary">
                     {formatVND(product.basePrice)}
                 </p>
 
-                <div className="flex flex-wrap gap-2">
-                    <CompareToggleButton id={product.id} name={product.name} categoryName={product.categoryName} />
-                    <WishlistToggleButton productId={product.id} productName={product.name} />
+                <div className="mt-1 flex w-full flex-wrap items-center gap-1.5">
+                    <CompareToggleButton compact id={product.id} name={product.name} categoryName={product.categoryName} />
+                    <WishlistToggleButton compact productId={product.id} productName={product.name} />
                 </div>
             </div>
         </article>

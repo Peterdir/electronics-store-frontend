@@ -17,7 +17,7 @@ export function SearchSuggestDropdown({
     onSelect,
 }: SearchSuggestDropdownProps) {
     return (
-        <ul id={id} role="listbox" aria-label="Gợi ý sản phẩm">
+        <ul id={id} role="listbox" aria-label="Gợi ý sản phẩm" className="p-1.5">
             {suggestions.map((suggestion, index) => (
                 <li
                     key={suggestion.id}
@@ -28,17 +28,17 @@ export function SearchSuggestDropdown({
                     onMouseDown={(event) => event.preventDefault()}
                     onClick={() => onSelect(suggestion)}
                     className={
-                        `cursor-pointer px-3 py-2 text-sm ${
+                        `flex cursor-pointer items-center justify-between gap-3 rounded-lg px-3 py-2.5 text-sm transition-colors duration-150 ${
                             activeIndex === index
-                                ? "bg-muted"
-                                : "hover:bg-muted"
+                                ? "bg-accent/70 text-foreground"
+                                : "hover:bg-accent/50"
                         }`
                     }
                 >
-                    <span className="block font-medium">
+                    <span className="min-w-0 truncate font-medium">
                         {suggestion.name}
                     </span>
-                    <span className="text-muted-foreground">
+                    <span className="shrink-0 text-xs font-semibold tabular-nums text-primary">
                         {formatVND(suggestion.basePrice)}
                     </span>
                 </li>

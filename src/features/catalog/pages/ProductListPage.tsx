@@ -188,11 +188,11 @@ export function ProductListPage() {
     }
 
     return (
-        <section className="space-y-6">
-            <h1 className="text-2xl font-bold">Sản phẩm</h1>
+        <section className="space-y-4">
+            <h1 className="text-xl font-bold tracking-tight sm:text-2xl">Sản phẩm</h1>
 
-            <div className="grid items-start gap-6 lg:grid-cols-[17rem_minmax(0,1fr)]">
-                <aside className="self-start lg:sticky lg:top-6">
+            <div className="grid items-start gap-5 lg:grid-cols-[15rem_minmax(0,1fr)]">
+                <aside className="self-start lg:sticky lg:top-20">
                     {categoriesQuery.isPending ? (
                         <p role="status">Đang tải danh mục…</p>
                     ) : categoriesQuery.isError ? (

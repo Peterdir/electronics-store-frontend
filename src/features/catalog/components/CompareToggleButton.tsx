@@ -6,9 +6,10 @@ interface Props {
   id: ID;
   name: string;
   categoryName: string | null;
+  compact?: boolean;
 }
 
-export function CompareToggleButton({ id, name, categoryName }: Props) {
+export function CompareToggleButton({ id, name, categoryName, compact = false }: Props) {
   const selected = useCompare((state) => state.compareIds.includes(id));
   const add = useCompare((state) => state.add);
   const remove = useCompare((state) => state.remove);
@@ -32,7 +33,13 @@ export function CompareToggleButton({ id, name, categoryName }: Props) {
         selected ? "khỏi" : "vào"
       } danh sách so sánh`}
       onClick={toggle}
-      className="rounded-md border px-3 py-2 text-sm"
+      className={`inline-flex items-center justify-center rounded-lg border font-medium whitespace-nowrap transition-colors focus-visible:outline-2 focus-visible:outline-ring disabled:cursor-not-allowed disabled:opacity-50 ${
+        compact ? "h-8 flex-1 px-2 text-xs" : "min-h-11 px-3 py-2 text-sm"
+      } ${
+        selected
+          ? "border-primary/50 bg-primary/12 text-primary hover:bg-primary/18"
+          : "border-border bg-background/60 text-foreground hover:border-primary/35 hover:bg-muted"
+      }`}
     >
       {selected ? "Bỏ so sánh" : "So sánh"}
     </button>
