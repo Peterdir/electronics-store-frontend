@@ -1,0 +1,50 @@
+{
+  "method": "Chrome headless, Layout Instability API, maximum session window, 3 cold-cache guest navigations per device per build",
+  "api": "Local seed fixture, 7 categories, 10 brands, 8 products, 400 ms response delay. No network bandwidth throttling.",
+  "devices": {
+    "desktop": {
+      "width": 1350,
+      "height": 940,
+      "deviceScaleFactor": 1,
+      "cpuSlowdown": 1,
+      "before": {
+        "cls": [
+          0,
+          0.9647592901308353,
+          0.40380675574828007
+        ],
+        "median": 0.40380675574828007
+      },
+      "after": {
+        "cls": [
+          0.004686433375922936,
+          0.004686433375922936,
+          0.004686433375922936
+        ],
+        "median": 0.004686433375922936
+      }
+    },
+    "mobile": {
+      "width": 412,
+      "height": 823,
+      "deviceScaleFactor": 1.75,
+      "cpuSlowdown": 4,
+      "before": {
+        "cls": [
+          0.01329645957858428,
+          0.012936049047137422,
+          0.01329645957858428
+        ],
+        "median": 0.01329645957858428
+      },
+      "after": {
+        "cls": [
+          0,
+          0,
+          0
+        ],
+        "median": 0
+      }
+    }
+  }
+}

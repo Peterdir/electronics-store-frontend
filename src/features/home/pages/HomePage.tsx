@@ -61,9 +61,7 @@ export function HomePage() {
         </div>
       </section>
 
-      {categoryQuery.isPending ? (
-        <p role="status">Đang tải danh mục…</p>
-      ) : categoryQuery.isError ? (
+      {categoryQuery.isError ? (
         <div role="alert">
           <p>Không tải được danh mục.</p>
           <button type="button" onClick={() => void categoryQuery.refetch()}>
@@ -74,9 +72,7 @@ export function HomePage() {
         <CategoryMenu categories={categoryQuery.data} />
       )}
 
-      {brandQuery.isPending ? (
-        <p role="status">Đang tải thương hiệu…</p>
-      ) : brandQuery.isError ? (
+      {brandQuery.isError ? (
         <div role="alert">
           <p>Không tải được thương hiệu.</p>
           <button type="button" onClick={() => void brandQuery.refetch()}>
