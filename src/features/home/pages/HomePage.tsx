@@ -8,8 +8,8 @@ import { ProductGrid } from "@/features/catalog/components/ProductGrid";
 import { ProductSort } from "@/shared/types/enums";
 import { CategoryMenu } from "@/features/catalog/components/CategoryMenu";
 import { BrandStrip } from "@/features/catalog/components/BrandStrip";
-import { ArrowRight, ArrowRightLeft } from "lucide-react";
-import { StaggerGroup, StaggerItem } from "@/shared/motion";
+import { ArrowRight, ArrowRightLeft, Sparkles } from "lucide-react";
+import { ProductCardSkeleton, StaggerGroup, StaggerItem } from "@/shared/motion";
 import { HeroShowcase } from "../components/HeroShowcase";
 
 export function HomePage() {
@@ -158,25 +158,62 @@ export function HomePage() {
         <BrandStrip brands={brandQuery.data} />
       )}
 
-      <section className="space-y-5">
+      <section className="space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-3">
-          <h2 className="text-xl font-semibold">Sản phẩm mới</h2>
-          <Link to="/products?sort=NEWEST" className="text-primary underline">
+          <div className="flex items-center gap-2.5">
+            <span className="flex size-7 shrink-0 items-center justify-center rounded-lg border border-primary/25 bg-primary/10 text-primary">
+              <Sparkles aria-hidden="true" className="size-4" />
+            </span>
+            <h2 className="text-base font-semibold tracking-tight text-foreground sm:text-lg">
+              Sản phẩm mới
+            </h2>
+            {productsQuery.data && productsQuery.data.items.length > 0 && (
+              <span className="rounded-md bg-muted px-1.5 py-0.5 text-[11px] font-medium tabular-nums text-muted-foreground">
+                {productsQuery.data.items.length}
+              </span>
+            )}
+          </div>
+          <Link
+            to="/products?sort=NEWEST"
+            className="group inline-flex items-center gap-1 rounded-lg px-2 py-1 text-xs font-medium text-primary transition-colors hover:bg-primary/10 focus-visible:outline-2 focus-visible:outline-ring"
+          >
             Xem tất cả
+            <ArrowRight
+              aria-hidden="true"
+              className="size-3.5 transition-transform duration-200 group-hover:translate-x-0.5"
+            />
           </Link>
         </div>
 
         {productsQuery.isPending ? (
-          <p role="status" className="lg:min-h-64">Đang tải sản phẩm…</p>
+          <>
+            <span role="status" className="sr-only">
+              Đang tải sản phẩm…
+            </span>
+            <div className="grid grid-cols-1 gap-3.5 min-[420px]:grid-cols-2 sm:grid-cols-3 lg:grid-cols-4">
+              {Array.from({ length: 8 }, (_, index) => (
+                <ProductCardSkeleton key={index} />
+              ))}
+            </div>
+          </>
         ) : productsQuery.isError ? (
-          <div role="alert">
-            <p>Không tải được sản phẩm.</p>
-            <button type="button" onClick={() => void productsQuery.refetch()}>
+          <div
+            role="alert"
+            className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-destructive/30 bg-destructive/5 px-4 py-3 text-sm"
+          >
+            <p className="text-foreground">Không tải được sản phẩm.</p>
+            <button
+              type="button"
+              onClick={() => void productsQuery.refetch()}
+              className="rounded-lg border border-border bg-background px-3 py-1.5 text-xs font-medium text-foreground transition-colors hover:border-primary/40 hover:text-primary focus-visible:outline-2 focus-visible:outline-ring"
+            >
               Thử lại
             </button>
           </div>
         ) : productsQuery.data.items.length === 0 ? (
-          <p>Chưa có sản phẩm mới.</p>
+          <p className="rounded-2xl border border-border/80 bg-card/60 px-4 py-6 text-center text-sm text-muted-foreground">
+            Chưa có sản phẩm mới.
+          </p>
         ) : (
           <ProductGrid products={productsQuery.data.items} />
         )}

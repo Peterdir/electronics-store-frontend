@@ -426,12 +426,33 @@
   }
 }
 
+@media (prefers-reduced-motion: no-preference) {
+  .wishlist-heart-pop {
+    animation: wishlist-heart-pop 420ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  }
+}
+
+@keyframes wishlist-heart-pop {
+  0% {
+    transform: scale(0.75);
+  }
+  42% {
+    transform: scale(1.32);
+  }
+  70% {
+    transform: scale(0.92);
+  }
+  100% {
+    transform: scale(1);
+  }
+}
+
 @media (hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference) {
   .product-card-image {
-    transition: transform 160ms ease-out;
+    transition: transform 280ms var(--ease-out-expo);
   }
 
   .product-card:hover .product-card-image {
-    transform: scale(1.035);
+    transform: scale(1.05);
   }
 }

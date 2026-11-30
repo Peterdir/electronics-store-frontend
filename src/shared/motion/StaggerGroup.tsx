@@ -1,4 +1,5 @@
-import type { ReactNode } from "react";
+import { useRef, type ReactNode } from "react";
+import { useInView } from "motion/react";
 import * as m from "motion/react-m";
 import { VIEWPORT_ONCE } from "./presets";
 
@@ -17,6 +18,10 @@ export function StaggerGroup({
   delayChildren = 0,
   inView = true,
 }: StaggerGroupProps) {
+  const ref = useRef<HTMLDivElement | null>(null);
+  const isInView = useInView(ref, VIEWPORT_ONCE);
+  const shouldShow = !inView || isInView;
+
   const variants = {
     hidden: {},
     visible: {
@@ -27,24 +32,11 @@ export function StaggerGroup({
     },
   };
 
-  if (inView) {
-    return (
-      <m.div
-        initial="hidden"
-        whileInView="visible"
-        viewport={VIEWPORT_ONCE}
-        variants={variants}
-        className={className}
-      >
-        {children}
-      </m.div>
-    );
-  }
-
   return (
     <m.div
+      ref={ref}
       initial="hidden"
-      animate="visible"
+      animate={shouldShow ? "visible" : "hidden"}
       variants={variants}
       className={className}
     >

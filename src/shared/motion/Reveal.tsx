@@ -1,5 +1,5 @@
-import type { ReactNode } from "react";
-import { useReducedMotion } from "motion/react";
+import { useRef, type ReactNode } from "react";
+import { useInView, useReducedMotion } from "motion/react";
 import * as m from "motion/react-m";
 import { EASE_OUT_EXPO, MOTION_DURATION, VIEWPORT_ONCE } from "./presets";
 
@@ -39,7 +39,11 @@ export function Reveal({
   duration = MOTION_DURATION.base,
   inView = true,
 }: RevealProps) {
+  const ref = useRef<HTMLDivElement | null>(null);
+  const isInView = useInView(ref, VIEWPORT_ONCE);
   const reducedMotion = useReducedMotion();
+  const shouldShow = !inView || isInView;
+
   const offset = reducedMotion ? { x: 0, y: 0 } : getOffset(direction, distance);
   const initial = { opacity: 0, ...offset };
   const target = { opacity: 1, x: 0, y: 0 };
@@ -49,24 +53,11 @@ export function Reveal({
     ease: EASE_OUT_EXPO,
   };
 
-  if (inView) {
-    return (
-      <m.div
-        initial={initial}
-        whileInView={target}
-        viewport={VIEWPORT_ONCE}
-        transition={transition}
-        className={className}
-      >
-        {children}
-      </m.div>
-    );
-  }
-
   return (
     <m.div
+      ref={ref}
       initial={initial}
-      animate={target}
+      animate={shouldShow ? target : initial}
       transition={transition}
       className={className}
     >

@@ -31,5 +31,5 @@ export const SPRING_INDICATOR = {
 
 export const VIEWPORT_ONCE = {
   once: true,
-  amount: 0.15,
+  amount: "some",
 } as const;

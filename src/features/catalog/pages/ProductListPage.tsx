@@ -240,7 +240,7 @@ export function ProductListPage() {
                             {productsQuery.data.items.length === 0 ? (
                                 <p>Chưa có sản phẩm phù hợp</p>
                             ) : (
-                                <ProductGrid products={productsQuery.data.items} />
+                                <ProductGrid products={productsQuery.data.items} inView={false} />
                             )}
 
                             <Pagination
