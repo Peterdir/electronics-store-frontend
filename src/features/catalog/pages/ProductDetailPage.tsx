@@ -1,126 +1,235 @@
-import { useGetProductDetails } from "../queries"
-import { Link, useParams } from "react-router";
-import { ApiError } from "@/shared/api/errors";
-import { ProductGallery } from "../components/ProductGallery";
-import { SpecTable } from "../components/SpecTable";
-import { ProductPurchaseOptions } from "../components/ProductPurchaseOptions";
+import { ArrowLeft, Star } from "lucide-react";
 import { useEffect, useState } from "react";
-import { CompareToggleButton } from "../components/CompareToggleButton";
-import { useCompare } from "../compare.store";
+import { Link, useParams } from "react-router";
 import { WishlistToggleButton } from "@/features/wishlist";
+import { ApiError } from "@/shared/api/errors";
+import { PageTransition } from "@/shared/motion/PageTransition";
+import { SkeletonBlock } from "@/shared/motion/SkeletonShimmer";
+import { useCompare } from "../compare.store";
+import { CompareToggleButton } from "../components/CompareToggleButton";
+import { ProductGallery } from "../components/ProductGallery";
+import { ProductPurchaseOptions } from "../components/ProductPurchaseOptions";
+import { SpecTable } from "../components/SpecTable";
+import { useGetProductDetails } from "../queries";
 
 export function ProductDetailPage() {
-    const [selectedVariantId, setSelectedVariantId] = useState<string | null>(null);
+  const [selectedVariantId, setSelectedVariantId] = useState<string | null>(
+    null,
+  );
 
-    const { id } = useParams<{ id: string }>();
-    const productId = id && /^[1-9]\d*$/.test(id) ? id : "";
-    const detailQuery = useGetProductDetails(productId);
-    const categoryName = detailQuery.data?.categoryName;
-    const setCompareCategory = useCompare((state) => state.setCategory);
+  const { id } = useParams<{ id: string }>();
+  const productId = id && /^[1-9]\d*$/.test(id) ? id : "";
+  const detailQuery = useGetProductDetails(productId);
+  const categoryName = detailQuery.data?.categoryName;
+  const setCompareCategory = useCompare((state) => state.setCategory);
 
-    useEffect(() => {
-        if (detailQuery.isSuccess && categoryName) {
-            setCompareCategory(categoryName);
-        }
-    }, [detailQuery.isSuccess, categoryName, setCompareCategory]);
-
-    if (!productId) {
-        return <p>Đường dẫn sản phẩm không hợp lệ.</p>;
-    }   
-
-    if (detailQuery.isPending) {
-        return <p role="status">Đang tải sản phẩm…</p>;
+  useEffect(() => {
+    if (detailQuery.isSuccess && categoryName) {
+      setCompareCategory(categoryName);
     }
+  }, [detailQuery.isSuccess, categoryName, setCompareCategory]);
 
-    if (detailQuery.isError) {
-        if (detailQuery.error instanceof ApiError && detailQuery.error.status === 404) {
-            return <p>Không tìm thấy sản phẩm.</p>;
-        }
-
-        return (
-            <div role="alert">
-                <p>Không tải được sản phẩm.</p>
-                <button type="button" onClick={() => void detailQuery.refetch()}>
-                    Thử lại
-                </button>
-            </div>
-        );
-    }
-
-    const product = detailQuery.data;
-
-    const variants = (product.variants ?? []).filter(
-        (variant) => variant.status === "ACTIVE",
+  if (!productId) {
+    return (
+      <div className="surface-elevated rounded-2xl border border-border/80 p-6 text-sm">
+        <p className="font-medium text-foreground">
+          Đường dẫn sản phẩm không hợp lệ.
+        </p>
+        <Link
+          to="/products"
+          className="mt-3 inline-flex items-center gap-1.5 text-xs font-medium text-primary hover:underline"
+        >
+          <ArrowLeft aria-hidden="true" className="size-3.5" />
+          Quay lại danh sách sản phẩm
+        </Link>
+      </div>
     );
+  }
 
-    const selectedVariant = variants.find((variant) => variant.id === selectedVariantId) ?? variants[0];
+  if (detailQuery.isPending) {
+    return (
+      <section className="space-y-6">
+        <span role="status" className="sr-only">
+          Đang tải sản phẩm…
+        </span>
+        <SkeletonBlock className="h-5 w-48" />
+        <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.08fr)] lg:gap-8">
+          <div className="space-y-3">
+            <SkeletonBlock className="aspect-square w-full rounded-2xl lg:max-h-[460px]" />
+            <div className="flex gap-2">
+              <SkeletonBlock className="size-15 rounded-xl" />
+              <SkeletonBlock className="size-15 rounded-xl" />
+              <SkeletonBlock className="size-15 rounded-xl" />
+            </div>
+          </div>
+          <div className="space-y-4 rounded-2xl border border-border/80 bg-card p-6">
+            <SkeletonBlock className="h-4 w-32" />
+            <SkeletonBlock className="h-8 w-4/5" />
+            <div className="flex gap-2">
+              <SkeletonBlock className="h-10 w-28 rounded-lg" />
+              <SkeletonBlock className="h-10 w-28 rounded-lg" />
+            </div>
+            <SkeletonBlock className="h-14 w-full rounded-xl" />
+            <SkeletonBlock className="h-24 w-full rounded-xl" />
+            <div className="grid grid-cols-2 gap-3 pt-2">
+              <SkeletonBlock className="h-11 rounded-xl" />
+              <SkeletonBlock className="h-11 rounded-xl" />
+            </div>
+          </div>
+        </div>
+      </section>
+    );
+  }
 
-    const variantImages = [...(selectedVariant?.images ?? [])]
-        .sort((a, b) =>
-            Number(b.isPrimary === true) - Number(a.isPrimary === true) ||
-            a.displayOrder - b.displayOrder,
-        )
-        .map((image) => image.imageUrl)
-        .filter((url) => url.trim().length > 0);
-
-    const fallbackImages = selectedVariant?.imageUrl
-        ? [selectedVariant.imageUrl]
-        : (product.images ?? []);
-
-    const galleryImages = [
-        ...new Set(variantImages.length > 0 ? variantImages : fallbackImages),
-    ];
+  if (detailQuery.isError) {
+    if (
+      detailQuery.error instanceof ApiError &&
+      detailQuery.error.status === 404
+    ) {
+      return (
+        <div className="surface-elevated rounded-2xl border border-border/80 p-6 text-sm">
+          <p className="font-medium text-foreground">
+            Không tìm thấy sản phẩm.
+          </p>
+          <Link
+            to="/products"
+            className="mt-3 inline-flex items-center gap-1.5 text-xs font-medium text-primary hover:underline"
+          >
+            <ArrowLeft aria-hidden="true" className="size-3.5" />
+            Quay lại danh sách sản phẩm
+          </Link>
+        </div>
+      );
+    }
 
     return (
-        <section className="space-y-8">
-            <Link to="/products" className="inline-block text-sm text-primary hover:underline">
-                Quay lại danh sách sản phẩm
-            </Link>
+      <div
+        role="alert"
+        className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-destructive/30 bg-destructive/5 p-5 text-sm"
+      >
+        <p>Không tải được sản phẩm.</p>
+        <button
+          type="button"
+          onClick={() => void detailQuery.refetch()}
+          className="rounded-lg border border-border bg-background px-3 py-1.5 text-xs font-medium text-foreground transition-colors hover:border-primary/40 hover:text-primary focus-visible:outline-2 focus-visible:outline-ring"
+        >
+          Thử lại
+        </button>
+      </div>
+    );
+  }
 
-            <div className="grid gap-8 lg:grid-cols-2">
-                <ProductGallery
-                    key={`${product.id}:${selectedVariant?.id ?? ""}`}
-                    images={galleryImages}
-                    name={product.name}
-                />
+  const product = detailQuery.data;
 
-                <div className="min-w-0 space-y-5 self-start rounded-2xl border border-border bg-card p-5 sm:p-7">
-                    <p className="text-sm text-muted-foreground">
-                        {[product.brandName, product.categoryName]
-                            .filter(Boolean)
-                            .join(" · ") || "Sản phẩm"}
-                    </p>
+  const variants = (product.variants ?? []).filter(
+    (variant) => variant.status === "ACTIVE",
+  );
 
-                    <h1 className="text-3xl font-bold">
-                        {product.name}
-                    </h1>
+  const selectedVariant =
+    variants.find((variant) => variant.id === selectedVariantId) ?? variants[0];
 
-                    <div className="flex flex-wrap gap-2">
-                        <CompareToggleButton id={product.id} name={product.name} categoryName={product.categoryName} />
-                        <WishlistToggleButton productId={product.id} productName={product.name} />
-                    </div>
+  const variantImages = [...(selectedVariant?.images ?? [])]
+    .sort(
+      (a, b) =>
+        Number(b.isPrimary === true) - Number(a.isPrimary === true) ||
+        a.displayOrder - b.displayOrder,
+    )
+    .map((image) => image.imageUrl)
+    .filter((url) => url.trim().length > 0);
 
-                    {product.averageRating !== null && (
-                        <p>Đánh giá trung bình: {product.averageRating.toFixed(1)}/5</p>
-                    )}
+  const fallbackImages = selectedVariant?.imageUrl
+    ? [selectedVariant.imageUrl]
+    : (product.images ?? []);
 
-                    <ProductPurchaseOptions
-                        key={product.id}
-                        product={product}
-                        selectedVariantId={selectedVariant?.id ?? null}
-                        onVariantChange={setSelectedVariantId}
+  const galleryImages = [
+    ...new Set(variantImages.length > 0 ? variantImages : fallbackImages),
+  ];
+
+  const breadcrumbText =
+    [product.brandName, product.categoryName].filter(Boolean).join(" · ") ||
+    "Sản phẩm";
+
+  return (
+    <PageTransition>
+      <section className="space-y-6">
+        <Link
+          to="/products"
+          className="group inline-flex items-center gap-1.5 rounded-lg px-2 py-1 text-xs font-medium text-muted-foreground transition-colors hover:bg-accent/50 hover:text-primary focus-visible:outline-2 focus-visible:outline-ring"
+        >
+          <ArrowLeft
+            aria-hidden="true"
+            className="size-3.5 transition-transform duration-200 group-hover:-translate-x-0.5"
+          />
+          Quay lại danh sách sản phẩm
+        </Link>
+
+        <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.08fr)] lg:gap-8">
+          <ProductGallery
+            key={`${product.id}:${selectedVariant?.id ?? ""}`}
+            images={galleryImages}
+            name={product.name}
+          />
+
+          <div className="surface-elevated relative min-w-0 space-y-5 overflow-hidden rounded-2xl border border-border/80 p-5 sm:p-6">
+            <div
+              aria-hidden="true"
+              className="pointer-events-none absolute inset-x-0 top-0 h-px bg-gradient-to-r from-primary/40 via-primary/15 to-transparent"
+            />
+
+            <div className="space-y-2.5">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <p className="inline-flex items-center rounded-md border border-border/70 bg-background/70 px-2.5 py-0.5 text-xs font-medium text-muted-foreground">
+                  {breadcrumbText}
+                </p>
+
+                {product.averageRating !== null && (
+                  <p className="inline-flex items-center gap-1.5 rounded-md border border-border/70 bg-background/70 px-2.5 py-0.5 text-xs font-medium tabular-nums text-foreground">
+                    <Star
+                      aria-hidden="true"
+                      className="size-3.5 fill-amber-400 text-amber-400"
                     />
+                    <span>
+                      Đánh giá trung bình: {product.averageRating.toFixed(1)}/5
+                    </span>
+                  </p>
+                )}
+              </div>
 
-                    <div className="space-y-2 border-t pt-4">
-                        <h2 className="text-lg font-semibold">Mô tả</h2>
-                        <p className="whitespace-pre-line text-sm leading-6">
-                            {product.description || "Chưa có mô tả."}
-                        </p>
-                    </div>
-                </div>
+              <h1 className="text-2xl font-bold tracking-tight text-foreground sm:text-3xl">
+                {product.name}
+              </h1>
             </div>
 
-            <SpecTable specification={product.specification} />
-        </section>
-    )
+            <div className="flex flex-wrap gap-2">
+              <CompareToggleButton
+                id={product.id}
+                name={product.name}
+                categoryName={product.categoryName}
+              />
+              <WishlistToggleButton
+                productId={product.id}
+                productName={product.name}
+              />
+            </div>
+
+            <ProductPurchaseOptions
+              key={product.id}
+              product={product}
+              selectedVariantId={selectedVariant?.id ?? null}
+              onVariantChange={setSelectedVariantId}
+            />
+
+            <div className="space-y-2 border-t border-border/70 pt-4">
+              <h2 className="text-base font-semibold text-foreground">Mô tả</h2>
+              <p className="whitespace-pre-line text-sm leading-6 text-muted-foreground">
+                {product.description || "Chưa có mô tả."}
+              </p>
+            </div>
+          </div>
+        </div>
+
+        <SpecTable specification={product.specification} />
+      </section>
+    </PageTransition>
+  );
 }
