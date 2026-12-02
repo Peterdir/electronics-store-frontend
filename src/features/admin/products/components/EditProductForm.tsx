@@ -12,6 +12,7 @@ import {
 import type { AdminProductDetailResponse } from "../types";
 import { EditSpecificationEditor } from "./EditSpecificationEditor";
 import { ProductField } from "./ProductField";
+import { EditVariantFields } from "./VariantFields";
 
 interface EditProductFormProps {
   product: AdminProductDetailResponse;
@@ -79,13 +80,21 @@ export function EditProductForm({ product, session, unavailable, reload }: EditP
       await refreshSavedProduct();
     } catch (error) {
       if (!mounted.current || !isCurrentProductSession(session)) return;
-      if (error instanceof ApiError) {
-        for (const field of ["name", "categoryId", "brandId", "basePrice", "description"] as const) {
-          const message = error.fieldErrors?.[field];
-          if (message) setError(field, { type: "server", message });
+      const topFields = new Set(["name", "categoryId", "brandId", "basePrice", "description"]);
+      const extraErrors: string[] = [];
+      if (error instanceof ApiError && error.fieldErrors) {
+        for (const [field, message] of Object.entries(error.fieldErrors)) {
+          if (topFields.has(field)) {
+            setError(field as "name" | "categoryId" | "brandId" | "basePrice" | "description", { type: "server", message });
+          } else {
+            extraErrors.push(`${field}: ${message}`);
+          }
         }
       }
-      setError("root.server", { message: error instanceof Error ? error.message : "Không thể lưu sản phẩm." });
+      const baseMessage = error instanceof Error ? error.message : "Không thể lưu sản phẩm.";
+      setError("root.server", {
+        message: extraErrors.length > 0 ? `${baseMessage} (${extraErrors.join("; ")})` : baseMessage,
+      });
     } finally {
       submitting.current = false;
     }
@@ -132,6 +141,7 @@ export function EditProductForm({ product, session, unavailable, reload }: EditP
             <ProductField<EditProductFormValues> name="description" label="Mô tả" kind="textarea" />
           </fieldset>
           <EditSpecificationEditor />
+          <EditVariantFields />
         </fieldset>
         {isDirty && <p className="text-sm text-muted-foreground">Có thay đổi chưa lưu.</p>}
         {errors.root?.server && <p role="alert" className="text-sm text-destructive">{errors.root.server.message}</p>}

@@ -141,7 +141,7 @@ export function useUpdateAdminProduct(id: string) {
     onSuccess: async (_result, { session: snapshot }) => {
       if (!isCurrentProductSession(snapshot)) return;
       const prefix = [...qk.admin, snapshot.userId, snapshot.role];
-      const keys = [[...prefix, "products"], [...prefix, "inventory"], qk.products, qk.cart, qk.wishlist];
+      const keys = [[...prefix, "products"], [...prefix, "inventory"], [...prefix, "dashboard"], qk.products, qk.cart, qk.wishlist];
       await Promise.all(keys.map((queryKey) => queryClient.cancelQueries({ queryKey })));
       if (!isCurrentProductSession(snapshot)) return;
       for (const queryKey of keys) void queryClient.invalidateQueries({ queryKey, refetchType: "none" }).catch(() => undefined);

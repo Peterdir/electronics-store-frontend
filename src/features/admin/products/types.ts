@@ -79,7 +79,14 @@ export interface AdminProductDetailResponse extends Omit<AdminProductListRespons
   variants: AdminProductVariantResponse[] | null;
 }
 
+export interface UpdateAdminProductVariantRequest {
+  sku: string;
+  price: Money;
+  stock?: number;
+  attributes: Record<string, unknown>;
+}
+
 export interface UpdateAdminProductRequest extends Omit<CreateAdminProductRequest, "variants" | "specification"> {
   specification: Record<string, unknown>;
-  variants?: never;
+  variants?: UpdateAdminProductVariantRequest[];
 }

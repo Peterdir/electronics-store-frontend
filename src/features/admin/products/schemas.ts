@@ -2,11 +2,11 @@ import { z } from "zod";
 import { isPositiveLongId } from "@/shared/types/common";
 import { imageUploadSchema } from "@/shared/validation/imageUpload";
 
-const moneyField = z.string().trim().refine(
+export const moneyField = z.string().trim().refine(
   (value) => /^\d+(\.\d+)?$/.test(value) && Number.isFinite(Number(value)) && Number(value) <= Number.MAX_SAFE_INTEGER,
   "Nhập số tiền không âm, trong giới hạn số an toàn.",
 );
-const stockField = z.string().trim().refine(
+export const stockField = z.string().trim().refine(
   (value) => /^\d+$/.test(value) && Number.isSafeInteger(Number(value)),
   "Tồn kho phải là số nguyên không âm, trong giới hạn số an toàn.",
 );
