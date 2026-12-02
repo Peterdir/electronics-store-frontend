@@ -1,5 +1,17 @@
+import {
+  AlertCircle,
+  CheckCircle2,
+  LoaderCircle,
+  Lock,
+  Mail,
+  MapPin,
+  ShieldCheck,
+  Truck,
+} from "lucide-react";
+import * as m from "motion/react-m";
 import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { useNavigate } from "react-router";
+import { z } from "zod";
 import { Button } from "@/components/ui/button";
 import { AddressForm } from "@/features/address/components/AddressForm";
 import { useGetAddresses } from "@/features/address/queries";
@@ -8,23 +20,28 @@ import {
   toManualCheckoutAddress,
   type AddressFormValues,
 } from "@/features/address/schemas";
-import type { ID } from "@/shared/types/common";
-import { z } from "zod";
-import { shippingOptions, type ShippingMethod } from "../checkoutOptions";
-import { PaymentMethod } from "@/shared/types/enums";
-import { CouponInput, PaymentMethodSelector, ShippingMethodSelector } from "./CheckoutOptions";
-import { OrderSummaryPanel } from "./OrderSummaryPanel";
+import { getVnpayRedirectUrl } from "@/features/payment/redirect";
 import { useSession } from "@/shared/auth/session.store";
 import { ApiError } from "@/shared/api/errors";
+import { PageTransition } from "@/shared/motion/PageTransition";
+import { EASE_OUT_EXPO, SPRING_INDICATOR } from "@/shared/motion/presets";
+import type { ID } from "@/shared/types/common";
+import { PaymentMethod } from "@/shared/types/enums";
 import { buildCheckoutRequest } from "../buildCheckoutRequest";
+import { shippingOptions, type ShippingMethod } from "../checkoutOptions";
 import { usePlaceOrder } from "../queries";
 import { isCheckoutSessionCurrent } from "../session";
 import type { CheckoutSource } from "../types";
-import { getVnpayRedirectUrl } from "@/features/payment/redirect";
+import {
+  CouponInput,
+  PaymentMethodSelector,
+  ShippingMethodSelector,
+} from "./CheckoutOptions";
+import { OrderSummaryPanel } from "./OrderSummaryPanel";
 
 interface Props {
   userId: ID | null;
-  subtotal: number,
+  subtotal: number;
   source: CheckoutSource;
   canSubmit?: boolean;
   children: ReactNode;
@@ -37,7 +54,13 @@ const contactEmailSchema = z
   .email("Email không hợp lệ.")
   .optional();
 
-export function CheckoutContent({ userId, subtotal, source, canSubmit = true, children }: Props) {
+export function CheckoutContent({
+  userId,
+  subtotal,
+  source,
+  canSubmit = true,
+  children,
+}: Props) {
   const navigate = useNavigate();
   const placeOrder = usePlaceOrder();
   const submitting = useRef(false);
@@ -45,20 +68,27 @@ export function CheckoutContent({ userId, subtotal, source, canSubmit = true, ch
   const [submitError, setSubmitError] = useState<string | null>(null);
   const [outcomeUnknown, setOutcomeUnknown] = useState(false);
   const [completed, setCompleted] = useState(false);
-  const [paymentRedirectUrl, setPaymentRedirectUrl] = useState<string | null>(null);
+  const [paymentRedirectUrl, setPaymentRedirectUrl] = useState<string | null>(
+    null,
+  );
   const busy = placeOrder.isPending || completed;
+
   useEffect(() => {
     mounted.current = true;
-    return () => { mounted.current = false; };
+    return () => {
+      mounted.current = false;
+    };
   }, []);
+
   const addresses = useGetAddresses();
   const emailId = useId();
   const [contactEmail, setContactEmail] = useState("");
   const [emailTouched, setEmailTouched] = useState(false);
-  const [shippingMethod, setShippingMethod] = useState<ShippingMethod>("STANDARD");
-
-  const [paymentMethod, setPaymentMethod] = useState<PaymentMethod>(PaymentMethod.COD);
-
+  const [shippingMethod, setShippingMethod] =
+    useState<ShippingMethod>("STANDARD");
+  const [paymentMethod, setPaymentMethod] = useState<PaymentMethod>(
+    PaymentMethod.COD,
+  );
   const [couponCode, setCouponCode] = useState("");
 
   const shippingFee = shippingOptions[shippingMethod].fee;
@@ -76,7 +106,9 @@ export function CheckoutContent({ userId, subtotal, source, canSubmit = true, ch
     userId === null ? "manual" : "saved",
   );
   const [selectedId, setSelectedId] = useState<ID | null>(null);
-  const [manualValues, setManualValues] = useState<AddressFormValues | null>(null);
+  const [manualValues, setManualValues] = useState<AddressFormValues | null>(
+    null,
+  );
 
   const selectedAddress = addresses.isSuccess
     ? addresses.data.find((item) => item.id === selectedId) ??
@@ -85,14 +117,10 @@ export function CheckoutContent({ userId, subtotal, source, canSubmit = true, ch
     : undefined;
 
   const emptyAddressBook =
-    userId !== null &&
-    addresses.isSuccess &&
-    addresses.data.length === 0;
+    userId !== null && addresses.isSuccess && addresses.data.length === 0;
 
   const useManualAddress =
-    userId === null ||
-    mode === "manual" ||
-    emptyAddressBook;
+    userId === null || mode === "manual" || emptyAddressBook;
 
   const addressFields = useManualAddress
     ? manualValues
@@ -130,7 +158,11 @@ export function CheckoutContent({ userId, subtotal, source, canSubmit = true, ch
         couponCode,
         contactEmail: emailResult.data ?? "",
       });
-      const result = await placeOrder.mutateAsync({ payload, session, source });
+      const result = await placeOrder.mutateAsync({
+        payload,
+        session,
+        source,
+      });
       if (!mounted.current || !isCheckoutSessionCurrent(session)) return;
 
       const order = result.confirmation.order;
@@ -157,283 +189,455 @@ export function CheckoutContent({ userId, subtotal, source, canSubmit = true, ch
       }
     } catch (error) {
       if (!mounted.current) return;
-      const unknown = error instanceof ApiError && (error.status === 0 || error.status >= 500);
+      const unknown =
+        error instanceof ApiError &&
+        (error.status === 0 || error.status >= 500);
       setOutcomeUnknown(unknown);
-      setSubmitError(unknown
-        ? "Chưa xác định được kết quả đặt hàng. Đơn có thể đã được tạo; hãy kiểm tra với cửa hàng trước khi đặt lại."
-        : error instanceof Error ? error.message : "Không thể đặt hàng.");
+      setSubmitError(
+        unknown
+          ? "Chưa xác định được kết quả đặt hàng. Đơn có thể đã được tạo; hãy kiểm tra với cửa hàng trước khi đặt lại."
+          : error instanceof Error
+            ? error.message
+            : "Không thể đặt hàng.",
+      );
     } finally {
       submitting.current = false;
     }
   }
 
+  const addressReady = Boolean(addressFields);
+  const steps = [
+    {
+      num: "1",
+      label: "Liên hệ & Địa chỉ",
+      done: addressReady,
+      active: !addressReady,
+    },
+    {
+      num: "2",
+      label: "Giao hàng & Thanh toán",
+      done: completed,
+      active: addressReady && !completed,
+    },
+    {
+      num: "3",
+      label: "Hoàn tất đơn",
+      done: completed,
+      active: completed,
+    },
+  ];
+
   return (
-    <section className="mx-auto max-w-3xl space-y-6">
-      <h1 className="text-2xl font-bold">Thanh toán</h1>
-
-      <div className="space-y-3 rounded-2xl border border-border bg-card p-5 tabular-nums sm:p-6">{children}</div>
-
-      <fieldset disabled={busy} className="min-w-0 space-y-6">
-        <legend className="sr-only">Thông tin đặt hàng</legend>
-
-        <section className="space-y-4 rounded-2xl border border-border bg-card p-5 sm:p-6">
-          <h2 className="text-lg font-semibold">
-            Thông tin liên hệ
-          </h2>
-
-          <div className="space-y-2">
-            <label
-              htmlFor={emailId}
-              className="block text-sm font-medium"
-            >
-              Email nhận thông tin đơn hàng
-              <span className="ml-1 font-normal text-muted-foreground">
-                (không bắt buộc)
-              </span>
-            </label>
-
-            <input
-              id={emailId}
-              name="contactEmail"
-              type="email"
-              autoComplete="email"
-              placeholder="ban@example.com"
-              value={contactEmail}
-              onChange={(event) => setContactEmail(event.target.value)}
-              onBlur={() => setEmailTouched(true)}
-              aria-invalid={Boolean(emailError)}
-              aria-describedby={
-                emailError
-                  ? `${emailId}-help ${emailId}-error`
-                  : `${emailId}-help`
-              }
-              className="form-control"
-            />
-
-            <p
-              id={`${emailId}-help`}
-              className="text-sm text-muted-foreground"
-            >
-              {userId === null
-                ? "Bạn có thể cung cấp email để nhận thông tin đơn hàng."
-                : "Để trống để sử dụng email của tài khoản."}
-            </p>
-
-            {emailError && (
-              <p
-                id={`${emailId}-error`}
-                role="alert"
-                className="text-sm text-destructive"
-              >
-                {emailError}
-              </p>
-            )}
-          </div>
-        </section>
-
-        <section className="space-y-5 rounded-2xl border border-border bg-card p-5 sm:p-6">
-          <h2 className="text-lg font-semibold">
-            Địa chỉ nhận hàng
-          </h2>
-
-          {userId !== null && (
-            <div className="flex flex-wrap gap-2">
-              <Button
-                type="button"
-                variant={mode === "saved" ? "default" : "outline"}
-                onClick={() => setMode("saved")}
-              >
-                Địa chỉ đã lưu
-              </Button>
-
-              <Button
-                type="button"
-                variant={mode === "manual" ? "default" : "outline"}
-                onClick={() => setMode("manual")}
-              >
-                Nhập địa chỉ khác
-              </Button>
-            </div>
-          )}
-
-          {userId !== null && mode === "saved" && (
-            <>
-              {addresses.isPending && (
-                <p role="status">Đang tải địa chỉ...</p>
-              )}
-
-              {addresses.isError && (
-                <div className="space-y-2">
-                  <p role="alert" className="text-destructive">
-                    {addresses.error.message}
-                  </p>
-
-                  <Button
-                    type="button"
-                    variant="outline"
-                    disabled={addresses.isFetching}
-                    onClick={() => void addresses.refetch()}
-                  >
-                    Thử lại
-                  </Button>
-
-                  <p className="text-sm text-muted-foreground">
-                    Bạn cũng có thể chọn nhập địa chỉ khác.
-                  </p>
-                </div>
-              )}
-
-              {emptyAddressBook && (
-                <p className="text-sm text-muted-foreground">
-                  Bạn chưa lưu địa chỉ. Hãy nhập địa chỉ bên dưới.
-                </p>
-              )}
-
-              {addresses.isSuccess &&
-                addresses.data.length > 0 && (
-                  <fieldset className="space-y-2">
-                    <legend className="sr-only">
-                      Chọn địa chỉ nhận hàng
-                    </legend>
-
-                    {addresses.data.map((address) => (
-                      <label
-                        key={address.id}
-                        className="flex min-w-0 cursor-pointer gap-3 rounded-xl border border-border bg-background p-4 transition-colors hover:border-primary/50 focus-within:ring-2 focus-within:ring-ring has-[:checked]:border-primary has-[:checked]:bg-primary/5"
-                      >
-                        <input
-                          type="radio"
-                          name="delivery-address"
-                          value={address.id}
-                          checked={
-                            selectedAddress?.id === address.id
-                          }
-                          onChange={() =>
-                            setSelectedId(address.id)
-                          }
-                        />
-
-                        <span className="min-w-0 text-sm wrap-anywhere">
-                          <span className="font-medium">
-                            {address.fullName} · {address.phone}
-                          </span>
-
-                          {address.isDefault && (
-                            <span className="ml-2 text-primary">
-                              Mặc định
-                            </span>
-                          )}
-
-                          <span className="block text-muted-foreground">
-                            {[
-                              address.specificAddress,
-                              address.ward,
-                              address.district,
-                              address.province,
-                            ].join(", ")}
-                          </span>
-                        </span>
-                      </label>
-                    ))}
-                  </fieldset>
-                )}
-            </>
-          )}
-
-          <div hidden={!useManualAddress}>
-            <AddressForm
-              initialValues={emptyAddressValues}
-              submitLabel="Xác nhận địa chỉ"
-              onSubmit={(values) => {
-                setManualValues(values);
-              }}
-              onValuesEdited={() => {
-                setManualValues(null);
-              }}
-            />
+    <PageTransition>
+      <section className="space-y-5">
+        <div className="flex flex-wrap items-center justify-between gap-4">
+          <div className="flex items-center gap-2.5">
+            <span className="flex size-8 shrink-0 items-center justify-center rounded-xl border border-primary/25 bg-primary/10 text-primary">
+              <ShieldCheck aria-hidden="true" className="size-4" />
+            </span>
+            <h1 className="text-xl font-bold tracking-tight sm:text-2xl">
+              Thanh toán
+            </h1>
           </div>
 
-          {addressFields && (
-            <div
-              role="status"
-              className="space-y-2 rounded-xl border border-primary/30 bg-primary/5 p-4 text-sm wrap-anywhere"
-            >
-              <p className="font-medium text-primary">
-                Địa chỉ nhận hàng đã sẵn sàng.
-              </p>
-
-              {"shippingAddress" in addressFields ? (
-                <p>
-                  {addressFields.recipientName} ·{" "}
-                  {addressFields.recipientPhone}
-                  <br />
-                  {addressFields.shippingAddress}
-                </p>
-              ) : selectedAddress ? (
-                <p>
-                  {selectedAddress.fullName} ·{" "}
-                  {selectedAddress.phone}
-                  <br />
-                  {[
-                    selectedAddress.specificAddress,
-                    selectedAddress.ward,
-                    selectedAddress.district,
-                    selectedAddress.province,
-                  ].join(", ")}
-                </p>
-              ) : null}
-            </div>
-          )}
-        </section>
-
-        <section className="space-y-6 rounded-2xl border border-border bg-card p-5 sm:p-6">
-          <ShippingMethodSelector
-            value={shippingMethod}
-            onChange={setShippingMethod}
-          />
-
-          <PaymentMethodSelector
-            value={paymentMethod}
-            onChange={setPaymentMethod}
-          />
-
-          <CouponInput
-            value={couponCode}
-            onChange={setCouponCode}
-          />
-        </section>
-
-        <OrderSummaryPanel
-          subtotal={subtotal}
-          shippingFee={shippingFee}
-        />
-      </fieldset>
-
-      <div className="space-y-3">
-        {submitError && <p role="alert" className="text-sm text-destructive">{submitError}</p>}
-        <Button
-          type="button"
-          className="min-h-11 w-full"
-          disabled={busy || outcomeUnknown || !canSubmit}
-          onClick={() => void handlePlaceOrder()}
-        >
-          {completed
-            ? "Đơn đã được tạo"
-            : placeOrder.isPending
-              ? "Đang xử lý đơn hàng..."
-              : paymentMethod === PaymentMethod.VNPAY
-                ? "Đặt hàng và thanh toán VNPay"
-                : "Đặt hàng COD"}
-        </Button>
-        {submitError && paymentRedirectUrl && (
-          <a
-            href={paymentRedirectUrl}
-            className="inline-block text-primary underline"
+          <ol
+            aria-label="Tiến trình đặt hàng"
+            className="flex flex-wrap items-center gap-2 text-xs"
           >
-            Mở cổng thanh toán cho đơn đã tạo
-          </a>
-        )}
-      </div>
-    </section>
+            {steps.map((step, index) => (
+              <li key={step.num} className="flex items-center gap-2">
+                <span
+                  className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 font-medium transition-colors ${
+                    step.done
+                      ? "border-emerald-500/35 bg-emerald-500/10 text-emerald-400"
+                      : step.active
+                        ? "border-primary/40 bg-primary/12 text-primary"
+                        : "border-border/70 bg-card/60 text-muted-foreground"
+                  }`}
+                >
+                  {step.done ? (
+                    <CheckCircle2 aria-hidden="true" className="size-3.5" />
+                  ) : (
+                    <span className="tabular-nums font-semibold">
+                      {step.num}.
+                    </span>
+                  )}
+                  <span>{step.label}</span>
+                </span>
+                {index < steps.length - 1 && (
+                  <span aria-hidden="true" className="hidden h-px w-4 bg-border sm:block" />
+                )}
+              </li>
+            ))}
+          </ol>
+        </div>
+
+        <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_23rem]">
+          <fieldset disabled={busy} className="min-w-0 space-y-5">
+            <legend className="sr-only">Thông tin đặt hàng</legend>
+
+            <section className="surface-elevated relative space-y-4 overflow-hidden rounded-2xl border border-border/80 p-5 sm:p-6">
+              <div
+                aria-hidden="true"
+                className="pointer-events-none absolute inset-x-0 top-0 h-px bg-gradient-to-r from-primary/35 via-primary/10 to-transparent"
+              />
+
+              <div className="flex items-center gap-2.5">
+                <span className="flex size-7 shrink-0 items-center justify-center rounded-lg border border-primary/25 bg-primary/10 text-primary">
+                  <Mail aria-hidden="true" className="size-3.5" />
+                </span>
+                <h2 className="text-base font-semibold tracking-tight sm:text-lg">
+                  Thông tin liên hệ
+                </h2>
+              </div>
+
+              <div className="space-y-2">
+                <label
+                  htmlFor={emailId}
+                  className="block text-sm font-medium text-foreground"
+                >
+                  Email nhận thông tin đơn hàng
+                  <span className="ml-1 font-normal text-muted-foreground">
+                    (không bắt buộc)
+                  </span>
+                </label>
+
+                <input
+                  id={emailId}
+                  name="contactEmail"
+                  type="email"
+                  autoComplete="email"
+                  placeholder="ban@example.com"
+                  value={contactEmail}
+                  onChange={(event) => setContactEmail(event.target.value)}
+                  onBlur={() => setEmailTouched(true)}
+                  aria-invalid={Boolean(emailError)}
+                  aria-describedby={
+                    emailError
+                      ? `${emailId}-help ${emailId}-error`
+                      : `${emailId}-help`
+                  }
+                  className="form-control"
+                />
+
+                <p
+                  id={`${emailId}-help`}
+                  className="text-xs leading-5 text-muted-foreground"
+                >
+                  {userId === null
+                    ? "Bạn có thể cung cấp email để nhận thông tin đơn hàng."
+                    : "Để trống để sử dụng email của tài khoản."}
+                </p>
+
+                {emailError && (
+                  <p
+                    id={`${emailId}-error`}
+                    role="alert"
+                    className="text-xs font-medium text-destructive"
+                  >
+                    {emailError}
+                  </p>
+                )}
+              </div>
+            </section>
+
+            <section className="surface-elevated relative space-y-5 overflow-hidden rounded-2xl border border-border/80 p-5 sm:p-6">
+              <div
+                aria-hidden="true"
+                className="pointer-events-none absolute inset-x-0 top-0 h-px bg-gradient-to-r from-primary/35 via-primary/10 to-transparent"
+              />
+
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <div className="flex items-center gap-2.5">
+                  <span className="flex size-7 shrink-0 items-center justify-center rounded-lg border border-primary/25 bg-primary/10 text-primary">
+                    <MapPin aria-hidden="true" className="size-3.5" />
+                  </span>
+                  <h2 className="text-base font-semibold tracking-tight sm:text-lg">
+                    Địa chỉ nhận hàng
+                  </h2>
+                </div>
+
+                {userId !== null && (
+                  <div className="inline-flex rounded-xl border border-border/80 bg-background/70 p-1">
+                    {(
+                      [
+                        { id: "saved", label: "Địa chỉ đã lưu" },
+                        { id: "manual", label: "Nhập địa chỉ khác" },
+                      ] as const
+                    ).map((item) => {
+                      const active = mode === item.id;
+                      return (
+                        <button
+                          key={item.id}
+                          type="button"
+                          onClick={() => setMode(item.id)}
+                          className={`relative rounded-lg px-3 py-1.5 text-xs font-semibold transition-colors focus-visible:outline-2 focus-visible:outline-ring ${
+                            active
+                              ? "text-primary-foreground"
+                              : "text-muted-foreground hover:text-foreground"
+                          }`}
+                        >
+                          {active && (
+                            <m.span
+                              layoutId="checkout-address-mode"
+                              transition={SPRING_INDICATOR}
+                              aria-hidden="true"
+                              className="absolute inset-0 rounded-lg bg-primary shadow-sm"
+                            />
+                          )}
+                          <span className="relative z-10">{item.label}</span>
+                        </button>
+                      );
+                    })}
+                  </div>
+                )}
+              </div>
+
+              {userId !== null && mode === "saved" && (
+                <>
+                  {addresses.isPending && (
+                    <p role="status" className="text-sm text-muted-foreground">
+                      Đang tải địa chỉ...
+                    </p>
+                  )}
+
+                  {addresses.isError && (
+                    <div className="space-y-2.5 rounded-xl border border-destructive/30 bg-destructive/5 p-4 text-sm">
+                      <p role="alert" className="text-destructive">
+                        {addresses.error.message}
+                      </p>
+
+                      <Button
+                        type="button"
+                        variant="outline"
+                        size="sm"
+                        disabled={addresses.isFetching}
+                        onClick={() => void addresses.refetch()}
+                      >
+                        Thử lại
+                      </Button>
+
+                      <p className="text-xs text-muted-foreground">
+                        Bạn cũng có thể chọn nhập địa chỉ khác.
+                      </p>
+                    </div>
+                  )}
+
+                  {emptyAddressBook && (
+                    <p className="text-sm text-muted-foreground">
+                      Bạn chưa lưu địa chỉ. Hãy nhập địa chỉ bên dưới.
+                    </p>
+                  )}
+
+                  {addresses.isSuccess && addresses.data.length > 0 && (
+                    <fieldset className="space-y-2.5">
+                      <legend className="sr-only">
+                        Chọn địa chỉ nhận hàng
+                      </legend>
+
+                      {addresses.data.map((address) => {
+                        const checked = selectedAddress?.id === address.id;
+                        return (
+                          <label
+                            key={address.id}
+                            className={`flex min-w-0 cursor-pointer items-start gap-3 rounded-xl border p-4 transition-all duration-150 focus-within:ring-2 focus-within:ring-ring ${
+                              checked
+                                ? "border-primary bg-primary/10"
+                                : "border-border/80 bg-background/60 hover:border-primary/40 hover:bg-background"
+                            }`}
+                          >
+                            <input
+                              type="radio"
+                              name="delivery-address"
+                              value={address.id}
+                              checked={checked}
+                              onChange={() => setSelectedId(address.id)}
+                              className="mt-1 shrink-0 accent-primary"
+                            />
+
+                            <span className="min-w-0 flex-1 text-sm wrap-anywhere">
+                              <span className="flex flex-wrap items-center gap-2 font-semibold text-foreground">
+                                <span>
+                                  {address.fullName} · {address.phone}
+                                </span>
+
+                                {address.isDefault && (
+                                  <span className="rounded-md border border-primary/30 bg-primary/12 px-1.5 py-0.5 text-[11px] font-semibold text-primary">
+                                    Mặc định
+                                  </span>
+                                )}
+                              </span>
+
+                              <span className="mt-1 block text-xs leading-5 text-muted-foreground">
+                                {[
+                                  address.specificAddress,
+                                  address.ward,
+                                  address.district,
+                                  address.province,
+                                ].join(", ")}
+                              </span>
+                            </span>
+
+                            {checked && (
+                              <CheckCircle2
+                                aria-hidden="true"
+                                className="mt-0.5 size-4 shrink-0 text-primary"
+                              />
+                            )}
+                          </label>
+                        );
+                      })}
+                    </fieldset>
+                  )}
+                </>
+              )}
+
+              <div hidden={!useManualAddress}>
+                <AddressForm
+                  initialValues={emptyAddressValues}
+                  submitLabel="Xác nhận địa chỉ"
+                  onSubmit={(values) => {
+                    setManualValues(values);
+                  }}
+                  onValuesEdited={() => {
+                    setManualValues(null);
+                  }}
+                />
+              </div>
+
+              {addressFields && (
+                <m.div
+                  initial={{ opacity: 0, y: 6 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  transition={{ duration: 0.2, ease: EASE_OUT_EXPO }}
+                  role="status"
+                  className="space-y-1.5 rounded-xl border border-emerald-500/35 bg-emerald-500/10 p-4 text-sm wrap-anywhere"
+                >
+                  <p className="flex items-center gap-2 font-semibold text-emerald-400">
+                    <CheckCircle2 aria-hidden="true" className="size-4 shrink-0" />
+                    <span>Địa chỉ nhận hàng đã sẵn sàng.</span>
+                  </p>
+
+                  {"shippingAddress" in addressFields ? (
+                    <p className="text-xs leading-5 text-foreground/90 sm:text-sm">
+                      {addressFields.recipientName} ·{" "}
+                      {addressFields.recipientPhone}
+                      <br />
+                      <span className="text-muted-foreground">
+                        {addressFields.shippingAddress}
+                      </span>
+                    </p>
+                  ) : selectedAddress ? (
+                    <p className="text-xs leading-5 text-foreground/90 sm:text-sm">
+                      {selectedAddress.fullName} · {selectedAddress.phone}
+                      <br />
+                      <span className="text-muted-foreground">
+                        {[
+                          selectedAddress.specificAddress,
+                          selectedAddress.ward,
+                          selectedAddress.district,
+                          selectedAddress.province,
+                        ].join(", ")}
+                      </span>
+                    </p>
+                  ) : null}
+                </m.div>
+              )}
+            </section>
+
+            <section className="surface-elevated relative space-y-5 overflow-hidden rounded-2xl border border-border/80 p-5 sm:p-6">
+              <div
+                aria-hidden="true"
+                className="pointer-events-none absolute inset-x-0 top-0 h-px bg-gradient-to-r from-primary/35 via-primary/10 to-transparent"
+              />
+
+              <div className="flex items-center gap-2.5">
+                <span className="flex size-7 shrink-0 items-center justify-center rounded-lg border border-primary/25 bg-primary/10 text-primary">
+                  <Truck aria-hidden="true" className="size-3.5" />
+                </span>
+                <h2 className="text-base font-semibold tracking-tight sm:text-lg">
+                  Giao hàng, Thanh toán &amp; Ưu đãi
+                </h2>
+              </div>
+
+              <ShippingMethodSelector
+                value={shippingMethod}
+                onChange={setShippingMethod}
+              />
+
+              <div className="border-t border-border/60 pt-5">
+                <PaymentMethodSelector
+                  value={paymentMethod}
+                  onChange={setPaymentMethod}
+                />
+              </div>
+
+              <div className="border-t border-border/60 pt-5">
+                <CouponInput value={couponCode} onChange={setCouponCode} />
+              </div>
+            </section>
+          </fieldset>
+
+          <aside className="space-y-4 lg:sticky lg:top-20">
+            <div className="surface-elevated space-y-2.5 rounded-2xl border border-border/80 p-4 text-sm tabular-nums">
+              {children}
+            </div>
+
+            <OrderSummaryPanel subtotal={subtotal} shippingFee={shippingFee} />
+
+            <div className="space-y-3">
+              {submitError && (
+                <p
+                  role="alert"
+                  className="flex items-start gap-2 rounded-xl border border-destructive/30 bg-destructive/10 p-3 text-xs font-medium text-destructive"
+                >
+                  <AlertCircle
+                    aria-hidden="true"
+                    className="mt-0.5 size-3.5 shrink-0"
+                  />
+                  <span>{submitError}</span>
+                </p>
+              )}
+
+              <Button
+                type="button"
+                className="btn-sheen min-h-12 w-full gap-2 rounded-xl text-sm font-bold"
+                disabled={busy || outcomeUnknown || !canSubmit}
+                onClick={() => void handlePlaceOrder()}
+              >
+                {completed ? (
+                  <CheckCircle2 aria-hidden="true" className="size-4" />
+                ) : placeOrder.isPending ? (
+                  <LoaderCircle
+                    aria-hidden="true"
+                    className="size-4 motion-safe:animate-spin"
+                  />
+                ) : (
+                  <Lock aria-hidden="true" className="size-4" />
+                )}
+                <span>
+                  {completed
+                    ? "Đơn đã được tạo"
+                    : placeOrder.isPending
+                      ? "Đang xử lý đơn hàng..."
+                      : paymentMethod === PaymentMethod.VNPAY
+                        ? "Đặt hàng và thanh toán VNPay"
+                        : "Đặt hàng COD"}
+                </span>
+              </Button>
+
+              {submitError && paymentRedirectUrl && (
+                <a
+                  href={paymentRedirectUrl}
+                  className="inline-flex w-full items-center justify-center rounded-xl border border-primary/40 bg-primary/10 px-4 py-2.5 text-xs font-semibold text-primary transition-colors hover:bg-primary/15"
+                >
+                  Mở cổng thanh toán cho đơn đã tạo
+                </a>
+              )}
+            </div>
+          </aside>
+        </div>
+      </section>
+    </PageTransition>
   );
 }

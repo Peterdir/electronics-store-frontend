@@ -1,17 +1,23 @@
+import {
+  AlertCircle,
+  ArrowLeft,
+  CheckCircle2,
+  ShieldCheck,
+  ShoppingBag,
+  Zap,
+} from "lucide-react";
 import { Link, useLocation } from "react-router";
-import { formatVND } from "@/lib/format";
-import { useCart } from "@/features/cart/useCart";
 import { useCartMerge } from "@/features/cart/cartMerge.store";
 import { useCartWriteState } from "@/features/cart/cartWrite";
-import { useCheckoutCartValidation } from "@/features/cart/queries";
-import { useSession } from "@/shared/auth/session.store";
-import { isExpired } from "@/shared/auth/jwt";
-import {
-  readCheckoutEntry,
-  type CheckoutEntry,
-} from "../entry";
 import { useGuestCart } from "@/features/cart/guestCart.store";
+import { useCheckoutCartValidation } from "@/features/cart/queries";
+import { useCart } from "@/features/cart/useCart";
+import { formatVND } from "@/lib/format";
+import { isExpired } from "@/shared/auth/jwt";
+import { useSession } from "@/shared/auth/session.store";
+import { SkeletonBlock } from "@/shared/motion/SkeletonShimmer";
 import { CheckoutContent } from "../components/CheckoutContent";
+import { readCheckoutEntry, type CheckoutEntry } from "../entry";
 
 function CheckoutMessage({
   message,
@@ -23,12 +29,62 @@ function CheckoutMessage({
   linkText: string;
 }) {
   return (
-    <section className="space-y-3">
-      <h1 className="text-2xl font-bold">Thanh toán</h1>
-      <p role="alert">{message}</p>
-      <Link to={to} className="text-primary underline">
-        {linkText}
-      </Link>
+    <section className="mx-auto max-w-xl space-y-4">
+      <div className="flex items-center gap-2.5">
+        <span className="flex size-8 items-center justify-center rounded-xl border border-primary/25 bg-primary/10 text-primary">
+          <ShieldCheck aria-hidden="true" className="size-4" />
+        </span>
+        <h1 className="text-xl font-bold tracking-tight sm:text-2xl">
+          Thanh toán
+        </h1>
+      </div>
+
+      <div className="surface-elevated space-y-4 rounded-2xl border border-destructive/30 p-6">
+        <p
+          role="alert"
+          className="flex items-start gap-2.5 text-sm font-medium text-destructive"
+        >
+          <AlertCircle aria-hidden="true" className="mt-0.5 size-4 shrink-0" />
+          <span>{message}</span>
+        </p>
+        <Link
+          to={to}
+          className="inline-flex min-h-10 items-center gap-1.5 rounded-xl border border-border/80 bg-background/70 px-4 text-xs font-semibold text-foreground transition-colors hover:border-primary/40 hover:text-primary focus-visible:outline-2 focus-visible:outline-ring"
+        >
+          <ArrowLeft aria-hidden="true" className="size-3.5" />
+          {linkText}
+        </Link>
+      </div>
+    </section>
+  );
+}
+
+function CheckoutLoadingSkeleton({ statusText }: { statusText: string }) {
+  return (
+    <section className="space-y-5">
+      <div className="flex items-center gap-2.5">
+        <span className="flex size-8 items-center justify-center rounded-xl border border-primary/25 bg-primary/10 text-primary">
+          <ShieldCheck aria-hidden="true" className="size-4" />
+        </span>
+        <h1 className="text-xl font-bold tracking-tight sm:text-2xl">
+          Thanh toán
+        </h1>
+      </div>
+      <span role="status" className="sr-only">
+        {statusText}
+      </span>
+      <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_23rem]">
+        <div className="space-y-5">
+          <SkeletonBlock className="h-36 w-full rounded-2xl" />
+          <SkeletonBlock className="h-64 w-full rounded-2xl" />
+          <SkeletonBlock className="h-56 w-full rounded-2xl" />
+        </div>
+        <div className="space-y-4">
+          <SkeletonBlock className="h-28 w-full rounded-2xl" />
+          <SkeletonBlock className="h-56 w-full rounded-2xl" />
+          <SkeletonBlock className="h-12 w-full rounded-xl" />
+        </div>
+      </div>
     </section>
   );
 }
@@ -46,7 +102,7 @@ function UserCartValidation({
   const cartBusy = useCartWriteState((state) => state.busyUsers.has(userId));
 
   if (validation.isPending) {
-    return <p role="status">Đang kiểm tra giỏ hàng…</p>;
+    return <CheckoutLoadingSkeleton statusText="Đang kiểm tra giỏ hàng…" />;
   }
 
   if (validation.error) {
@@ -65,21 +121,44 @@ function UserCartValidation({
 
   if (!validation.data?.isValid) {
     return (
-      <section className="space-y-3">
-        <h1 className="text-2xl font-bold">Thanh toán</h1>
-        <p role="alert">
-          {validation.data?.message ?? "Giỏ hàng chưa hợp lệ."}
-        </p>
-        <ul className="list-disc pl-5">
-          {validation.data?.issues.map((issue) => (
-            <li key={issue.cartItemId}>
-              {issue.productName}: {issue.message}
-            </li>
-          ))}
-        </ul>
-        <Link to="/cart" className="text-primary underline">
-          Quay lại giỏ hàng
-        </Link>
+      <section className="mx-auto max-w-xl space-y-4">
+        <div className="flex items-center gap-2.5">
+          <span className="flex size-8 items-center justify-center rounded-xl border border-primary/25 bg-primary/10 text-primary">
+            <ShieldCheck aria-hidden="true" className="size-4" />
+          </span>
+          <h1 className="text-xl font-bold tracking-tight sm:text-2xl">
+            Thanh toán
+          </h1>
+        </div>
+
+        <div className="surface-elevated space-y-4 rounded-2xl border border-destructive/30 p-6">
+          <p
+            role="alert"
+            className="flex items-start gap-2.5 text-sm font-medium text-destructive"
+          >
+            <AlertCircle aria-hidden="true" className="mt-0.5 size-4 shrink-0" />
+            <span>{validation.data?.message ?? "Giỏ hàng chưa hợp lệ."}</span>
+          </p>
+
+          <ul className="list-disc space-y-1.5 pl-5 text-xs text-muted-foreground">
+            {validation.data?.issues.map((issue) => (
+              <li key={issue.cartItemId}>
+                <strong className="font-medium text-foreground">
+                  {issue.productName}
+                </strong>
+                : {issue.message}
+              </li>
+            ))}
+          </ul>
+
+          <Link
+            to="/cart"
+            className="inline-flex min-h-10 items-center gap-1.5 rounded-xl border border-border/80 bg-background/70 px-4 text-xs font-semibold text-foreground transition-colors hover:border-primary/40 hover:text-primary focus-visible:outline-2 focus-visible:outline-ring"
+          >
+            <ArrowLeft aria-hidden="true" className="size-3.5" />
+            Quay lại giỏ hàng
+          </Link>
+        </div>
       </section>
     );
   }
@@ -92,11 +171,19 @@ function UserCartValidation({
       subtotal={totalPrice}
       canSubmit={!cartBusy && !validation.isFetching && !validation.isError}
     >
-      <p>Giỏ tài khoản đã được kiểm tra.</p>
-      <p>
-        {totalItems} sản phẩm · Tạm tính {formatVND(totalPrice)}
+      <p className="inline-flex items-center gap-1.5 text-xs font-semibold text-emerald-400">
+        <CheckCircle2 aria-hidden="true" className="size-3.5" />
+        <span>Giỏ tài khoản đã được kiểm tra.</span>
       </p>
-      <Link to="/cart" className="text-primary underline">
+      <p className="text-sm font-medium text-foreground">
+        {totalItems} sản phẩm · Tạm tính{" "}
+        <span className="font-bold text-primary">{formatVND(totalPrice)}</span>
+      </p>
+      <Link
+        to="/cart"
+        className="inline-flex items-center gap-1 text-xs font-medium text-primary hover:underline"
+      >
+        <ArrowLeft aria-hidden="true" className="size-3" />
         Quay lại giỏ hàng
       </Link>
     </CheckoutContent>
@@ -114,10 +201,10 @@ function CartCheckoutEntry({ userId }: { userId: string | null }) {
       (attempt) =>
         attempt.userId === userId &&
         guestItems.some((item) => item.variantId === attempt.variantId),
-  );
+    );
 
   if (cart.isLoading) {
-    return <p role="status">Đang tải giỏ hàng…</p>;
+    return <CheckoutLoadingSkeleton statusText="Đang tải giỏ hàng…" />;
   }
 
   if (cart.error) {
@@ -144,8 +231,7 @@ function CartCheckoutEntry({ userId }: { userId: string | null }) {
     cart.mode === "guest"
       ? cart.items.some(
           (item) =>
-            item.snapshot.stock === 0 ||
-            item.quantity > item.snapshot.stock,
+            item.snapshot.stock === 0 || item.quantity > item.snapshot.stock,
         )
       : cart.items.some(
           (item) => item.isOutOfStock || !item.hasSufficientStock,
@@ -180,14 +266,31 @@ function CartCheckoutEntry({ userId }: { userId: string | null }) {
       userId={null}
       source={{
         kind: "guestCart",
-        items: guestItems.map((item) => ({ productVariantId: item.variantId, quantity: item.quantity })),
+        items: guestItems.map((item) => ({
+          productVariantId: item.variantId,
+          quantity: item.quantity,
+        })),
       }}
       subtotal={cart.totalPrice}
     >
-      <p>Giỏ guest có {cart.totalItems} sản phẩm.</p>
-      <p>Tạm tính {formatVND(cart.totalPrice)}</p>
-      <p>Giá và tồn kho sẽ được xác nhận khi đặt hàng.</p>
-      <Link to="/cart" className="text-primary underline">
+      <p className="inline-flex items-center gap-1.5 text-xs font-semibold text-primary">
+        <ShoppingBag aria-hidden="true" className="size-3.5" />
+        <span>Giỏ guest có {cart.totalItems} sản phẩm.</span>
+      </p>
+      <p className="text-sm font-medium text-foreground">
+        Tạm tính{" "}
+        <span className="font-bold text-primary">
+          {formatVND(cart.totalPrice)}
+        </span>
+      </p>
+      <p className="text-xs text-muted-foreground">
+        Giá và tồn kho sẽ được xác nhận khi đặt hàng.
+      </p>
+      <Link
+        to="/cart"
+        className="inline-flex items-center gap-1 text-xs font-medium text-primary hover:underline"
+      >
+        <ArrowLeft aria-hidden="true" className="size-3" />
         Quay lại giỏ hàng
       </Link>
     </CheckoutContent>
@@ -201,10 +304,7 @@ function BuyNowCheckoutEntry({
 }) {
   const isMerging = useCartMerge((state) => state.isMerging);
 
-  if (
-    isMerging ||
-    entry.directItem.quantity > entry.snapshot.availableStock
-  ) {
+  if (isMerging || entry.directItem.quantity > entry.snapshot.availableStock) {
     return (
       <CheckoutMessage
         message="Sản phẩm chưa sẵn sàng để thanh toán."
@@ -219,23 +319,27 @@ function BuyNowCheckoutEntry({
       key={entry.startedUserId ?? "guest"}
       userId={entry.startedUserId}
       source={{ kind: "buyNow", item: entry.directItem }}
-      subtotal={
-        entry.snapshot.unitPrice * entry.directItem.quantity
-      }
+      subtotal={entry.snapshot.unitPrice * entry.directItem.quantity}
     >
-      <p>Mua ngay: {entry.snapshot.productName}</p>
-      <p>SKU: {entry.snapshot.sku}</p>
-      <p>Số lượng: {entry.directItem.quantity}</p>
-      <p>
+      <p className="inline-flex items-center gap-1.5 text-xs font-semibold text-primary">
+        <Zap aria-hidden="true" className="size-3.5" />
+        <span>Mua ngay</span>
+      </p>
+      <p className="font-semibold text-foreground">{entry.snapshot.productName}</p>
+      <p className="text-xs text-muted-foreground">
+        SKU: {entry.snapshot.sku} · Số lượng: {entry.directItem.quantity}
+      </p>
+      <p className="text-sm font-medium text-foreground">
         Tạm tính:{" "}
-        {formatVND(
-          entry.snapshot.unitPrice * entry.directItem.quantity,
-        )}
+        <span className="font-bold text-primary">
+          {formatVND(entry.snapshot.unitPrice * entry.directItem.quantity)}
+        </span>
       </p>
       <Link
         to={`/products/${entry.snapshot.productId}`}
-        className="text-primary underline"
+        className="inline-flex items-center gap-1 text-xs font-medium text-primary hover:underline"
       >
+        <ArrowLeft aria-hidden="true" className="size-3" />
         Quay lại sản phẩm
       </Link>
     </CheckoutContent>
@@ -250,9 +354,7 @@ function CheckoutSessionGate({ entry }: { entry: CheckoutEntry }) {
     entry.startedUserId === null
       ? !token
       : Boolean(
-          token &&
-            !isExpired(token) &&
-            currentUserId === entry.startedUserId,
+          token && !isExpired(token) && currentUserId === entry.startedUserId,
         );
 
   if (!sameSession) {
