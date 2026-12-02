@@ -154,6 +154,8 @@ test("Mở chi tiết sản phẩm khác danh mục cũng dọn so sánh sau khi
     "@/features/catalog/components/SpecTable": { SpecTable: () => null },
     "@/features/catalog/components/ProductPurchaseOptions": { ProductPurchaseOptions: () => null },
     "@/features/catalog/components/CompareToggleButton": { CompareToggleButton: () => null },
+    "@/features/reviews/components/ProductReviews": { ProductReviews: () => null },
+    "@/features/reviews/publicQueries": { useProductReviews: () => ({ data: undefined }) },
     "@/features/wishlist": { WishlistToggleButton: () => null },
   });
   const { ProductDetailPage } = load("@/features/catalog/pages/ProductDetailPage");

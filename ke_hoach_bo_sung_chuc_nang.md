@@ -23,11 +23,13 @@ Mục tiêu là để khách đọc được chính sách và nhận xét trư�
 
 Hiện trang chi tiết chỉ có `averageRating`. Lịch sử đánh giá cá nhân và danh sách dành cho quản trị viên đã có luồng riêng. Các đường dẫn Java dưới đây thuộc dự án `../ecommerce-backend`, trong package `com.ecommerce.backend`.
 
-- [ ] **Backend.** Bổ sung endpoint đề xuất `GET /api/products/{id}/reviews?page=0&size=10`. Trong `modules/review`, lọc theo sản phẩm, `isHidden = false` và `isDeleted = false` trước khi phân trang và đếm tổng. Áp dụng cùng điều kiện công khai sản phẩm như trang chi tiết. Sắp xếp theo `createdAt` rồi `id` giảm dần để thứ tự ổn định.
-- [ ] Tạo DTO công khai gồm ID đánh giá dạng chuỗi, số sao, nội dung, ảnh, thời điểm tạo và phản hồi của cửa hàng nếu có. Chỉ bổ sung tên hiển thị của người đánh giá khi đã thống nhất quy tắc công khai. Đối chiếu cách tính `averageRating` với tập đánh giá hiển thị. Trả trang rỗng cho sản phẩm hợp lệ chưa có đánh giá.
-- [ ] **Frontend.** Bổ sung truy vấn phân trang trong `src/features/reviews`, dùng khóa cache chứa ID sản phẩm và số trang. Gắn danh sách vào `src/features/catalog/pages/ProductDetailPage.tsx`. Hiển thị số sao, nhận xét, ảnh và phản hồi khi có. Lỗi tải nhận xét chỉ ảnh hưởng khu vực đánh giá để khách vẫn chọn biến thể và mua hàng được.
-- [ ] Sau khi người dùng sửa/xóa đánh giá hoặc quản trị viên ẩn/hiện và trả lời, làm mới truy vấn liên quan trong phiên hiện tại. Khi chuyển sang sản phẩm khác, đưa danh sách về trang đầu.
-- [ ] **Nghiệm thu:** Chuẩn bị hai sản phẩm và các đánh giá công khai, ẩn, đã xóa. Kiểm tra bằng khách chưa đăng nhập rằng nội dung và tổng số chỉ thuộc đúng sản phẩm, phân trang đúng, ảnh và phản hồi hiển thị đúng. Thử thêm sản phẩm chưa có đánh giá và tình huống API đánh giá trả lỗi.
+- [x] **Backend.** Bổ sung endpoint đề xuất `GET /api/products/{id}/reviews?page=0&size=10`. Trong `modules/review`, lọc theo sản phẩm, `isHidden = false` và `isDeleted = false` trước khi phân trang và đếm tổng. Áp dụng cùng điều kiện công khai sản phẩm như trang chi tiết. Sắp xếp theo `createdAt` rồi `id` giảm dần để thứ tự ổn định.
+- [x] Tạo DTO công khai gồm ID đánh giá dạng chuỗi, số sao, nội dung, ảnh, thời điểm tạo và phản hồi của cửa hàng nếu có. Chỉ bổ sung tên hiển thị của người đánh giá khi đã thống nhất quy tắc công khai. Đối chiếu cách tính `averageRating` với tập đánh giá hiển thị. Trả trang rỗng cho sản phẩm hợp lệ chưa có đánh giá.
+- [x] **Frontend.** Bổ sung truy vấn phân trang trong `src/features/reviews`, dùng khóa cache chứa ID sản phẩm và số trang. Gắn danh sách vào `src/features/catalog/pages/ProductDetailPage.tsx`. Hiển thị số sao, nhận xét, ảnh và phản hồi khi có. Lỗi tải nhận xét chỉ ảnh hưởng khu vực đánh giá để khách vẫn chọn biến thể và mua hàng được.
+- [x] Sau khi người dùng sửa/xóa đánh giá hoặc quản trị viên ẩn/hiện và trả lời, làm mới truy vấn liên quan trong phiên hiện tại. Khi chuyển sang sản phẩm khác, đưa danh sách về trang đầu.
+- [x] **Nghiệm thu:** Chuẩn bị hai sản phẩm và các đánh giá công khai, ẩn, đã xóa. Kiểm tra bằng khách chưa đăng nhập rằng nội dung và tổng số chỉ thuộc đúng sản phẩm, phân trang đúng, ảnh và phản hồi hiển thị đúng. Thử thêm sản phẩm chưa có đánh giá và tình huống API đánh giá trả lỗi.
+
+Đã triển khai `getProductReviews` (`src/features/reviews/api.ts`), `useProductReviews` (`src/features/reviews/publicQueries.ts`), `ProductReviews` (`src/features/reviews/components/ProductReviews.tsx`), tích hợp vào `src/features/catalog/pages/ProductDetailPage.tsx`, bổ sung kiểm thử đơn vị tại `scripts/verify-product-reviews.cjs`, `scripts/verify-catalog.cjs` và đã xác nhận dữ liệu hiển thị đúng với backend thực tế.
 
 ## 3. Thêm SKU và sửa giá, thuộc tính của biến thể
 

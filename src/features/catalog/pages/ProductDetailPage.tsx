@@ -11,6 +11,8 @@ import { ProductGallery } from "../components/ProductGallery";
 import { ProductPurchaseOptions } from "../components/ProductPurchaseOptions";
 import { SpecTable } from "../components/SpecTable";
 import { useGetProductDetails } from "../queries";
+import { ProductReviews } from "@/features/reviews/components/ProductReviews";
+import { useProductReviews } from "@/features/reviews/publicQueries";
 
 export function ProductDetailPage() {
   const [selectedVariantId, setSelectedVariantId] = useState<string | null>(
@@ -20,6 +22,7 @@ export function ProductDetailPage() {
   const { id } = useParams<{ id: string }>();
   const productId = id && /^[1-9]\d*$/.test(id) ? id : "";
   const detailQuery = useGetProductDetails(productId);
+  const reviewsQuery = useProductReviews(productId, 0);
   const categoryName = detailQuery.data?.categoryName;
   const setCompareCategory = useCompare((state) => state.setCategory);
 
@@ -120,6 +123,7 @@ export function ProductDetailPage() {
   }
 
   const product = detailQuery.data;
+  const averageRating = reviewsQuery.data?.averageRating ?? product.averageRating;
 
   const variants = (product.variants ?? []).filter(
     (variant) => variant.status === "ACTIVE",
@@ -182,14 +186,14 @@ export function ProductDetailPage() {
                   {breadcrumbText}
                 </p>
 
-                {product.averageRating !== null && (
+                {averageRating !== null && (
                   <p className="inline-flex items-center gap-1.5 rounded-md border border-border/70 bg-background/70 px-2.5 py-0.5 text-xs font-medium tabular-nums text-foreground">
                     <Star
                       aria-hidden="true"
                       className="size-3.5 fill-amber-400 text-amber-400"
                     />
                     <span>
-                      Đánh giá trung bình: {product.averageRating.toFixed(1)}/5
+                      Đánh giá trung bình: {averageRating.toFixed(1)}/5
                     </span>
                   </p>
                 )}
@@ -229,6 +233,7 @@ export function ProductDetailPage() {
         </div>
 
         <SpecTable specification={product.specification} />
+        <ProductReviews key={product.id} productId={product.id} />
       </section>
     </PageTransition>
   );

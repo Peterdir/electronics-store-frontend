@@ -38,3 +38,12 @@ export interface UpdateReviewRequest {
   reviewText?: string;
   removeImage?: boolean;
 }
+
+export interface PublicReview {
+  id: ID;
+  rating: number;
+  reviewText: string | null;
+  imageUrl: string | null;
+  createdAt: ISODateTime;
+  adminReply: string | null;
+}

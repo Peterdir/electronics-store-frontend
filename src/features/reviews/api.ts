@@ -1,11 +1,25 @@
 import { api } from "@/shared/api/client";
+import { normalizePage, type BackendPage } from "@/shared/api/pagination";
 import type { ID } from "@/shared/types/common";
 import type {
   CreateReviewRequest,
   PendingReview,
+  PublicReview,
   ReviewResponse,
   UpdateReviewRequest,
 } from "./types";
+
+export async function getProductReviews(
+  productId: string,
+  page: number,
+  signal?: AbortSignal,
+) {
+  const { data } = await api.get<BackendPage<PublicReview> & { averageRating: number }>(
+    `/api/products/${productId}/reviews`,
+    { params: { page, size: 10 }, signal },
+  );
+  return { ...normalizePage(data), averageRating: data.averageRating };
+}
 
 export async function getPendingReviews(signal: AbortSignal, authToken: string) {
   const { data } = await api.get<PendingReview[]>("/api/reviews/me/pending", {
