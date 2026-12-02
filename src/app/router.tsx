@@ -31,6 +31,7 @@ import { OrderDetailPage } from "@/features/orders/pages/OrderDetailPage";
 import { ReviewsPage } from "@/features/reviews/pages/ReviewsPage";
 import { WishlistPage } from "@/features/wishlist/pages/WishlistPage";
 import { ReturnRequestPage } from "@/features/returns/pages/ReturnRequestPage";
+import { PolicyPage } from "@/features/policies/pages/PolicyPage";
 
 export const router = createBrowserRouter([
     {
@@ -39,6 +40,7 @@ export const router = createBrowserRouter([
         ErrorBoundary: RouteErrorBoundary,
         children: [
             { index: true, Component: HomePage },
+            { path: "policies/:slug", Component: PolicyPage },
             {
                 path: "login",
                 element: (

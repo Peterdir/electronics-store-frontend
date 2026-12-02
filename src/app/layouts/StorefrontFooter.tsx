@@ -1,5 +1,6 @@
 import { Cpu, CreditCard, RefreshCw, ShieldCheck } from "lucide-react";
 import { Link } from "react-router";
+import { policyLinks } from "@/features/policies/links";
 
 const exploreLinks = [
   { to: "/", label: "Trang chủ" },
@@ -121,6 +122,13 @@ export function StorefrontFooter() {
               </li>
             ))}
           </ul>
+          <nav aria-label="Chính sách hệ thống" className="flex flex-col items-start gap-2 border-t border-border/60 pt-4 text-sm">
+            {policyLinks.map((policy) => (
+              <Link key={policy.to} to={policy.to} className="text-muted-foreground hover:text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
+                {policy.label}
+              </Link>
+            ))}
+          </nav>
         </div>
       </div>
 

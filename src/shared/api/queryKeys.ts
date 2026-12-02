@@ -10,4 +10,5 @@ export const qk = {
     reviews: ["reviews"] as const,
     wishlist: ["wishlist"] as const,
     returns: ["returns"] as const,
+    policies: ["policies"] as const,
 }
