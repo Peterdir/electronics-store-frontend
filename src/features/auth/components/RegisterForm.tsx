@@ -1,185 +1,215 @@
-import { useForm } from "react-hook-form"
-import { zodResolver } from "@hookform/resolvers/zod"
-import { useNavigate } from "react-router"
-import { Button } from "@/components/ui/button"
-import { ApiError } from "@/shared/api/errors"
-import { useRegister } from "../queries"
-import {
-    registerSchema,
-    type RegisterFormValues,
-} from "../schemas"
-import { PasswordInput } from "./PasswordInput"
+import { zodResolver } from "@hookform/resolvers/zod";
+import { AlertCircle, ArrowRight, LoaderCircle, Lock, Mail } from "lucide-react";
+import { AnimatePresence } from "motion/react";
+import * as m from "motion/react-m";
+import { useForm, useWatch } from "react-hook-form";
+import { useNavigate } from "react-router";
+import { Button } from "@/components/ui/button";
+import { ApiError } from "@/shared/api/errors";
+import { EASE_OUT_EXPO } from "@/shared/motion/presets";
+import { useRegister } from "../queries";
+import { registerSchema, type RegisterFormValues } from "../schemas";
+import { PasswordInput } from "./PasswordInput";
+import { PasswordStrengthMeter } from "./PasswordStrengthMeter";
 
 const fields = [
-    { name: "email", label: "Email" },
-    { name: "password", label: "Mật khẩu" },
-    { name: "confirmPassword", label: "Xác nhận mật khẩu" },
-] as const
+  { name: "email", label: "Email" },
+  { name: "password", label: "Mật khẩu" },
+  { name: "confirmPassword", label: "Xác nhận mật khẩu" },
+] as const;
 
 export function RegisterForm() {
-    const navigate = useNavigate()
-    const registration = useRegister()
+  const navigate = useNavigate();
+  const registration = useRegister();
 
-    const {
-        register,
-        handleSubmit,
-        setError,
-        clearErrors,
-        reset,
-        formState: { errors },
-    } = useForm<RegisterFormValues>({
-        resolver: zodResolver(registerSchema),
-        defaultValues: {
-            email: "",
-            password: "",
-            confirmPassword: "",
-        },
-    })
+  const {
+    register,
+    control,
+    handleSubmit,
+    setError,
+    clearErrors,
+    reset,
+    formState: { errors },
+  } = useForm<RegisterFormValues>({
+    resolver: zodResolver(registerSchema),
+    defaultValues: {
+      email: "",
+      password: "",
+      confirmPassword: "",
+    },
+  });
 
-    function handleValidSubmit(values: RegisterFormValues) {
-        if (registration.isPending) return
+  const passwordValue = useWatch({ control, name: "password" });
 
-        clearErrors()
+  function handleValidSubmit(values: RegisterFormValues) {
+    if (registration.isPending) return;
 
-        registration.mutate(values, {
-            onSuccess: (data) => {
-                reset()
+    clearErrors();
 
-                navigate("/register/check-email", {
-                    replace: true,
-                    state: {
-                        email: values.email,
-                        message: data.message,
-                    },
-                })
-            },
-            onError: (error) => {
-                if (error instanceof ApiError) {
-                    if (error.status === 409) {
-                        setError("email", {
-                            type: "server",
-                            message: "Email này đã được đăng ký.",
-                        })
-                        return
-                    }
+    registration.mutate(values, {
+      onSuccess: (data) => {
+        reset();
 
-                    const fieldErrors = Object.entries(
-                        error.fieldErrors ?? {},
-                    )
+        navigate("/register/check-email", {
+          replace: true,
+          state: {
+            email: values.email,
+            message: data.message,
+          },
+        });
+      },
+      onError: (error) => {
+        if (error instanceof ApiError) {
+          if (error.status === 409) {
+            setError("email", {
+              type: "server",
+              message: "Email này đã được đăng ký.",
+            });
+            return;
+          }
 
-                    if (fieldErrors.length > 0) {
-                        const otherMessages: string[] = []
+          const fieldErrors = Object.entries(error.fieldErrors ?? {});
 
-                        for (const [field, message] of fieldErrors) {
-                            if (
-                                field === "email" ||
-                                field === "password" ||
-                                field === "confirmPassword"
-                            ) {
-                                setError(field, {
-                                    type: "server",
-                                    message,
-                                })
-                            } else {
-                                otherMessages.push(message)
-                            }
-                        }
+          if (fieldErrors.length > 0) {
+            const otherMessages: string[] = [];
 
-                        if (otherMessages.length > 0) {
-                            setError("root.server", {
-                                message: otherMessages.join(" "),
-                            })
-                        }
+            for (const [field, message] of fieldErrors) {
+              if (
+                field === "email" ||
+                field === "password" ||
+                field === "confirmPassword"
+              ) {
+                setError(field, {
+                  type: "server",
+                  message,
+                });
+              } else {
+                otherMessages.push(message);
+              }
+            }
 
-                        return
-                    }
-                }
+            if (otherMessages.length > 0) {
+              setError("root.server", {
+                message: otherMessages.join(" "),
+              });
+            }
 
-                setError("root.server", {
-                    message:
-                        error.message ||
-                        "Đăng ký thất bại. Vui lòng thử lại.",
-                })
-            },
-        })
-    }
+            return;
+          }
+        }
 
-    return (
-        <form
-            noValidate
-            onSubmit={handleSubmit(handleValidSubmit)}
-            className="mt-6 space-y-4"
+        setError("root.server", {
+          message:
+            error.message || "Đăng ký thất bại. Vui lòng thử lại.",
+        });
+      },
+    });
+  }
+
+  return (
+    <form
+      noValidate
+      onSubmit={handleSubmit(handleValidSubmit)}
+      className="mt-6 space-y-4"
+    >
+      <fieldset disabled={registration.isPending} className="space-y-4">
+        {fields.map(({ name, label }) => {
+          const id = `register-${name}`;
+          const error = errors[name];
+
+          const inputProps = {
+            ...register(name),
+            id,
+            "aria-invalid": Boolean(error),
+            "aria-describedby": error ? `${id}-error` : undefined,
+          };
+
+          return (
+            <div key={name} className="space-y-1.5">
+              <label
+                htmlFor={id}
+                className="block text-sm font-medium text-foreground"
+              >
+                {label}
+              </label>
+
+              {name === "email" ? (
+                <div className="relative">
+                  <Mail
+                    aria-hidden="true"
+                    className="pointer-events-none absolute left-3.5 top-1/2 size-4 -translate-y-1/2 text-muted-foreground"
+                  />
+                  <input
+                    {...inputProps}
+                    type="email"
+                    autoComplete="email"
+                    placeholder="user@gmail.com"
+                    className="form-control pl-10"
+                  />
+                </div>
+              ) : (
+                <PasswordInput
+                  {...inputProps}
+                  autoComplete="new-password"
+                  leadingIcon={<Lock className="size-4" />}
+                />
+              )}
+
+              {error && (
+                <p
+                  id={`${id}-error`}
+                  role="alert"
+                  className="text-xs font-medium text-destructive"
+                >
+                  {error.message}
+                </p>
+              )}
+            </div>
+          );
+        })}
+
+        <PasswordStrengthMeter password={passwordValue ?? ""} />
+
+        <Button
+          type="submit"
+          className="btn-sheen group min-h-11 w-full gap-2 rounded-xl text-sm font-semibold"
         >
-            <fieldset
-                disabled={registration.isPending}
-                className="space-y-4"
-            >
-                {fields.map(({ name, label }) => {
-                    const id = `register-${name}`
-                    const error = errors[name]
+          {registration.isPending ? (
+            <>
+              <LoaderCircle
+                aria-hidden="true"
+                className="size-4 motion-safe:animate-spin"
+              />
+              <span>Đang đăng ký...</span>
+            </>
+          ) : (
+            <>
+              <span>Đăng ký</span>
+              <ArrowRight
+                aria-hidden="true"
+                className="size-4 transition-transform duration-200 group-hover:translate-x-0.5"
+              />
+            </>
+          )}
+        </Button>
+      </fieldset>
 
-                    const inputProps = {
-                        ...register(name),
-                        id,
-                        "aria-invalid": Boolean(error),
-                        "aria-describedby": error
-                            ? `${id}-error`
-                            : undefined,
-                    }
-
-                    return (
-                        <div key={name} className="space-y-2">
-                            <label
-                                htmlFor={id}
-                                className="block text-sm font-medium"
-                            >
-                                {label}
-                            </label>
-
-                            {name === "email" ? (
-                                <input
-                                    {...inputProps}
-                                    type="email"
-                                    autoComplete="email"
-                                    className="form-control"
-                                />
-                            ) : (
-                                <PasswordInput
-                                    {...inputProps}
-                                    autoComplete="new-password"
-                                />
-                            )}
-
-                            {error && (
-                                <p
-                                    id={`${id}-error`}
-                                    role="alert"
-                                    className="text-sm text-destructive"
-                                >
-                                    {error.message}
-                                </p>
-                            )}
-                        </div>
-                    )
-                })}
-
-                <p className="text-sm text-muted-foreground">
-                    Mật khẩu cần ít nhất 8 ký tự, gồm chữ hoa,
-                    chữ thường, số và ký tự @#$%^&amp;+=.
-                </p>
-
-                <Button type="submit" className="min-h-11 w-full">
-                    {registration.isPending
-                        ? "Đang đăng ký..."
-                        : "Đăng ký"}
-                </Button>
-            </fieldset>
-
-            {errors.root?.server && (
-                <p role="alert" className="text-sm text-destructive">
-                    {errors.root.server.message}
-                </p>
-            )}
-        </form>
-    )
+      <AnimatePresence>
+        {errors.root?.server && (
+          <m.p
+            key="register-server-error"
+            initial={{ opacity: 0, y: -4 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0, y: -4 }}
+            transition={{ duration: 0.18, ease: EASE_OUT_EXPO }}
+            role="alert"
+            className="flex items-start gap-2 rounded-xl border border-destructive/30 bg-destructive/10 p-3 text-xs font-medium text-destructive"
+          >
+            <AlertCircle aria-hidden="true" className="mt-0.5 size-4 shrink-0" />
+            <span>{errors.root.server.message}</span>
+          </m.p>
+        )}
+      </AnimatePresence>
+    </form>
+  );
 }
