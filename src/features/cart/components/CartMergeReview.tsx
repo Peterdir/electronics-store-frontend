@@ -1,3 +1,4 @@
+import { AlertTriangle, RefreshCw } from "lucide-react";
 import { toast } from "sonner";
 import { useSession } from "@/shared/auth/session.store";
 import type { CartItemResponse } from "../types";
@@ -86,49 +87,87 @@ export function CartMergeReview({
   return (
     <section
       aria-label="Sản phẩm cần đối chiếu sau khi đồng bộ"
-      className="space-y-4 rounded-2xl border border-primary/30 bg-card p-5 sm:p-6"
+      className="surface-elevated relative space-y-4 overflow-hidden rounded-2xl border border-primary/35 p-5"
     >
-      <h2 className="font-semibold">Cần đối chiếu giỏ hàng</h2>
-      <p className="text-sm">
-        Một số request chưa rõ kết quả. Hãy tải lại giỏ server và kiểm tra
-        số lượng trước khi xác nhận hoặc thử chuyển lại.
-      </p>
-      <button
-        type="button"
-        onClick={onRefetch}
-        disabled={isRefreshing}
-        className="text-primary underline disabled:opacity-40"
-      >
-        {isRefreshing ? "Đang tải giỏ server…" : "Tải lại giỏ server"}
-      </button>
-      <ul className="space-y-3">
+      <div
+        aria-hidden="true"
+        className="pointer-events-none absolute inset-x-0 top-0 h-px bg-gradient-to-r from-primary/45 via-primary/15 to-transparent"
+      />
+
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <div className="flex items-start gap-3">
+          <span className="mt-0.5 flex size-8 shrink-0 items-center justify-center rounded-xl border border-primary/30 bg-primary/10 text-primary">
+            <AlertTriangle aria-hidden="true" className="size-4" />
+          </span>
+          <div className="space-y-1">
+            <h2 className="text-base font-semibold text-foreground">
+              Cần đối chiếu giỏ hàng
+            </h2>
+            <p className="text-xs leading-5 text-muted-foreground sm:text-sm">
+              Một số request chưa rõ kết quả. Hãy tải lại giỏ server và kiểm tra
+              số lượng trước khi xác nhận hoặc thử chuyển lại.
+            </p>
+          </div>
+        </div>
+
+        <button
+          type="button"
+          onClick={onRefetch}
+          disabled={isRefreshing}
+          className="inline-flex min-h-9 shrink-0 items-center gap-1.5 rounded-xl border border-primary/40 bg-primary/10 px-3 text-xs font-semibold text-primary transition-colors hover:bg-primary/15 focus-visible:outline-2 focus-visible:outline-ring disabled:opacity-40"
+        >
+          <RefreshCw
+            aria-hidden="true"
+            className={`size-3.5 ${isRefreshing ? "motion-safe:animate-spin" : ""}`}
+          />
+          <span>
+            {isRefreshing ? "Đang tải giỏ server…" : "Tải lại giỏ server"}
+          </span>
+        </button>
+      </div>
+
+      <ul className="space-y-2.5">
         {unresolved.map((attempt) => {
           const belongsToCurrentUser = attempt.userId === userId;
-          const serverQuantity = serverItems.find(
-            (item) => item.productVariantId === attempt.variantId,
-          )?.quantity ?? 0;
-          const guestQuantity = guestItems.find(
-            (item) => item.variantId === attempt.variantId,
-          )?.quantity ?? 0;
+          const serverQuantity =
+            serverItems.find(
+              (item) => item.productVariantId === attempt.variantId,
+            )?.quantity ?? 0;
+          const guestQuantity =
+            guestItems.find((item) => item.variantId === attempt.variantId)
+              ?.quantity ?? 0;
 
           return (
             <li
               key={`${attempt.userId}:${attempt.variantId}`}
-              className="space-y-3 rounded-xl border border-border bg-background p-4 wrap-anywhere"
+              className="space-y-2.5 rounded-xl border border-border/80 bg-background/70 p-4 wrap-anywhere"
             >
-              <p>{attempt.name}: đã thử chuyển {attempt.quantity} chiếc.</p>
+              <p className="text-sm font-medium text-foreground">
+                {attempt.name}: đã thử chuyển{" "}
+                <strong className="tabular-nums text-primary">
+                  {attempt.quantity}
+                </strong>{" "}
+                chiếc.
+              </p>
               {belongsToCurrentUser ? (
                 <>
-                  <p className="text-sm">
-                    Hiện trong giỏ tài khoản: {serverQuantity} chiếc;
-                    còn lưu trên thiết bị: {guestQuantity} chiếc.
+                  <p className="text-xs text-muted-foreground sm:text-sm">
+                    Hiện trong giỏ tài khoản:{" "}
+                    <strong className="tabular-nums text-foreground">
+                      {serverQuantity}
+                    </strong>{" "}
+                    chiếc; còn lưu trên thiết bị:{" "}
+                    <strong className="tabular-nums text-foreground">
+                      {guestQuantity}
+                    </strong>{" "}
+                    chiếc.
                   </p>
-                  <div className="flex flex-wrap gap-4">
+                  <div className="flex flex-wrap gap-2 pt-1">
                     <button
                       type="button"
                       disabled={isRefreshing}
                       onClick={() => confirmTransferred(attempt)}
-                      className="text-primary underline disabled:opacity-40"
+                      className="rounded-lg border border-primary/40 bg-primary/10 px-3 py-1.5 text-xs font-semibold text-primary transition-colors hover:bg-primary/15 focus-visible:outline-2 focus-visible:outline-ring disabled:opacity-40"
                     >
                       Đã có trong giỏ tài khoản
                     </button>
@@ -136,14 +175,14 @@ export function CartMergeReview({
                       type="button"
                       disabled={isRefreshing}
                       onClick={() => retryTransfer(attempt)}
-                      className="text-primary underline disabled:opacity-40"
+                      className="rounded-lg border border-border/80 bg-card px-3 py-1.5 text-xs font-semibold text-foreground transition-colors hover:border-primary/40 hover:text-primary focus-visible:outline-2 focus-visible:outline-ring disabled:opacity-40"
                     >
                       Thử chuyển lại
                     </button>
                   </div>
                 </>
               ) : (
-                <p className="text-sm">
+                <p className="text-xs text-muted-foreground sm:text-sm">
                   Sản phẩm này đang chờ đối chiếu với tài khoản khác.
                   Hãy đăng nhập tài khoản đó để xử lý.
                 </p>
