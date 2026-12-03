@@ -1,6 +1,11 @@
+import { AlertCircle, Calendar, Eye } from "lucide-react";
 import { useId, useState, type SubmitEvent } from "react";
 import { Button } from "@/components/ui/button";
-import { presetDateRange, vietnamToday, type DatePreset } from "../../dashboard/dateRange";
+import {
+  presetDateRange,
+  vietnamToday,
+  type DatePreset,
+} from "../../dashboard/dateRange";
 import { createReportRangeSchema } from "../schemas";
 import type { ReportRange } from "../types";
 
@@ -31,14 +36,23 @@ export function ReportDateRangeForm({ onPreview }: ReportDateRangeFormProps) {
   }
 
   return (
-    <form noValidate onSubmit={submit} className="space-y-4 rounded-xl border border-border bg-card p-4">
+    <form
+      noValidate
+      onSubmit={submit}
+      className="surface-elevated space-y-4 rounded-2xl border border-border/80 p-4 shadow-md sm:p-5"
+    >
       <fieldset className="flex flex-wrap gap-2">
-        <legend className="mb-2 text-sm font-medium">Chọn nhanh khoảng ngày</legend>
+        <legend className="mb-2.5 inline-flex items-center gap-1.5 text-sm font-medium text-foreground">
+          <Calendar aria-hidden="true" className="size-4 text-primary" />
+          <span>Chọn nhanh khoảng ngày</span>
+        </legend>
         {presets.map((preset) => (
           <Button
             key={preset.value}
             type="button"
             variant="outline"
+            size="sm"
+            className="rounded-xl"
             onClick={() => {
               setDraft(presetDateRange(preset.value));
               setError(null);
@@ -48,10 +62,13 @@ export function ReportDateRangeForm({ onPreview }: ReportDateRangeFormProps) {
           </Button>
         ))}
       </fieldset>
+
       <div className="flex flex-wrap items-end gap-4">
         {(["startDate", "endDate"] as const).map((field) => (
-          <label key={field} className="grid gap-2 text-sm">
-            <span>{field === "startDate" ? "Từ ngày" : "Đến ngày"}</span>
+          <label key={field} className="grid gap-1.5 text-sm">
+            <span className="font-medium text-foreground">
+              {field === "startDate" ? "Từ ngày" : "Đến ngày"}
+            </span>
             <input
               type="date"
               required
@@ -59,15 +76,37 @@ export function ReportDateRangeForm({ onPreview }: ReportDateRangeFormProps) {
               value={draft[field]}
               aria-invalid={Boolean(error)}
               aria-describedby={error ? errorId : undefined}
-              onChange={(event) => setDraft({ ...draft, [field]: event.target.value })}
-              className="rounded-lg border border-input bg-background px-3 py-2"
+              onChange={(event) =>
+                setDraft({ ...draft, [field]: event.target.value })
+              }
+              className="form-control"
             />
           </label>
         ))}
-        <Button type="submit">Xem trước</Button>
+        <Button
+          type="submit"
+          className="btn-sheen min-h-10 gap-2 rounded-xl px-5 font-semibold"
+        >
+          <Eye aria-hidden="true" className="size-4" />
+          <span>Xem trước</span>
+        </Button>
       </div>
-      <p className="text-sm text-muted-foreground">Chọn ngày rồi bấm Xem trước. Thay đổi ô nhập chưa làm đổi báo cáo đang xem.</p>
-      {error && <p id={errorId} role="alert" className="text-sm text-destructive">{error}</p>}
+
+      <p className="text-xs text-muted-foreground sm:text-sm">
+        Chọn ngày rồi bấm Xem trước. Thay đổi ô nhập chưa làm đổi báo cáo đang
+        xem.
+      </p>
+
+      {error && (
+        <p
+          id={errorId}
+          role="alert"
+          className="flex items-start gap-2 rounded-xl border border-destructive/30 bg-destructive/10 p-3 text-xs font-medium text-destructive"
+        >
+          <AlertCircle aria-hidden="true" className="mt-0.5 size-4 shrink-0" />
+          <span>{error}</span>
+        </p>
+      )}
     </form>
   );
 }
