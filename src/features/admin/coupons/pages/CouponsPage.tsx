@@ -1,9 +1,12 @@
+import { AlertCircle, CheckCircle2, LoaderCircle, Search } from "lucide-react";
 import { useEffect, useState, type SubmitEvent } from "react";
 import { useSearchParams } from "react-router";
 import { Button } from "@/components/ui/button";
 import { formatVND } from "@/lib/format";
-import { Pagination } from "@/shared/components/Pagination";
 import { hasPermission } from "@/shared/auth/permissions";
+import { Pagination } from "@/shared/components/Pagination";
+import { PageTransition } from "@/shared/motion/PageTransition";
+import { SkeletonBlock } from "@/shared/motion/SkeletonShimmer";
 import { AdminPageHeader } from "../../components/AdminPageHeader";
 import { DataTable, type DataTableColumn } from "../../components/DataTable";
 import { CouponActionDialog } from "../components/CouponActionDialog";
@@ -16,7 +19,17 @@ import type { AdminCoupon } from "../types";
 
 export function CouponsPage() {
   const snapshot = useCouponsSession();
-  if (!snapshot) return <p role="alert">Vui lòng đăng nhập lại.</p>;
+  if (!snapshot) {
+    return (
+      <div
+        role="alert"
+        className="flex items-start gap-2.5 rounded-2xl border border-destructive/30 bg-destructive/10 p-5 text-sm text-destructive"
+      >
+        <AlertCircle aria-hidden="true" className="mt-0.5 size-4 shrink-0" />
+        <p className="font-medium">Vui lòng đăng nhập lại.</p>
+      </div>
+    );
+  }
 
   return <CouponsContent key={`${snapshot.userId}:${snapshot.role}:${snapshot.token}`} snapshot={snapshot} />;
 }
@@ -53,14 +66,49 @@ function CouponsContent({ snapshot }: { snapshot: CouponsSession }) {
   };
 
   const columns: DataTableColumn<AdminCoupon, never>[] = [
-    { id: "code", header: "Mã coupon", cell: (coupon) => <span className="max-w-48 font-medium wrap-anywhere">{coupon.code}</span> },
-    { id: "discount", header: "Giảm giá", cell: (coupon) => coupon.discountType === "PERCENTAGE" ? `${coupon.discountValue}%` : formatVND(coupon.discountValue) },
-    { id: "minimum", header: "Đơn tối thiểu", cell: (coupon) => formatVND(coupon.minOrderValue) },
-    { id: "usage", header: "Đã dùng / giới hạn", cell: (coupon) => `${coupon.usedCount} / ${coupon.usageLimit}` },
     {
-      id: "period", header: "Hiệu lực (giờ VN)",
+      id: "code",
+      header: "Mã coupon",
       cell: (coupon) => (
-        <div className="space-y-1 whitespace-nowrap text-xs">
+        <span className="inline-flex max-w-48 rounded-lg border border-primary/25 bg-primary/10 px-2.5 py-1 font-mono text-xs font-semibold tracking-wider text-primary wrap-anywhere">
+          {coupon.code}
+        </span>
+      ),
+    },
+    {
+      id: "discount",
+      header: "Giảm giá",
+      cell: (coupon) => (
+        <span className="font-semibold text-primary tabular-nums">
+          {coupon.discountType === "PERCENTAGE"
+            ? `${coupon.discountValue}%`
+            : formatVND(coupon.discountValue)}
+        </span>
+      ),
+    },
+    {
+      id: "minimum",
+      header: "Đơn tối thiểu",
+      cell: (coupon) => (
+        <span className="text-sm tabular-nums">
+          {formatVND(coupon.minOrderValue)}
+        </span>
+      ),
+    },
+    {
+      id: "usage",
+      header: "Đã dùng / giới hạn",
+      cell: (coupon) => (
+        <span className="text-sm font-medium tabular-nums">
+          {coupon.usedCount} / {coupon.usageLimit}
+        </span>
+      ),
+    },
+    {
+      id: "period",
+      header: "Hiệu lực (giờ VN)",
+      cell: (coupon) => (
+        <div className="space-y-1 text-xs whitespace-nowrap text-muted-foreground tabular-nums">
           <p>Từ {formatCouponTime(coupon.startDate)}</p>
           <p>Đến {formatCouponTime(coupon.endDate)}</p>
         </div>
@@ -71,7 +119,8 @@ function CouponsContent({ snapshot }: { snapshot: CouponsSession }) {
 
   if (canManage) {
     columns.push({
-      id: "actions", header: "Thao tác",
+      id: "actions",
+      header: "Thao tác",
       cell: (coupon) => (
         <div className="flex flex-wrap justify-center gap-2">
           <CouponActionDialog coupon={coupon} {...actionProps} />
@@ -82,32 +131,80 @@ function CouponsContent({ snapshot }: { snapshot: CouponsSession }) {
   }
 
   return (
-    <section className="space-y-6">
-      <AdminPageHeader
-        title="Quản lý coupon"
-        description="Hiệu lực hiển thị theo giờ Việt Nam; checkout kiểm tra điều kiện và tính giảm giá trên máy chủ."
-        actions={canManage ? <CouponActionDialog {...actionProps} /> : undefined}
-      />
-      {!canManage && <p className="text-sm text-muted-foreground">Bạn có quyền xem danh sách coupon.</p>}
-      <CouponFiltersForm key={serializeCouponFilters(filters).toString()} filters={filters} onChange={changeFilters} />
-      {notice && <p role="status" className="rounded-xl border border-border p-4 text-sm leading-6">{notice}</p>}
-      {blocked && <p role="alert" className="text-sm">Thao tác ghi đã khóa. Hãy xác minh kết quả máy chủ trước khi mở lại trang để thao tác tiếp.</p>}
-      {query.isPending && <p role="status">Đang tải coupon…</p>}
-      {query.isError && <p role="alert">{query.error.message} Nhấn F5 để tải lại trang. Dữ liệu cũ nếu còn hiển thị có thể chưa cập nhật.</p>}
-      {query.data && (
-        <>
-          <p className="text-sm text-muted-foreground">{result.totalItems} coupon phù hợp{query.isFetching ? " • Đang cập nhật…" : ""}</p>
-          <DataTable caption="Danh sách coupon" columns={columns} rows={result.rows} rowKey={(coupon) => coupon.id} />
-          <Pagination currentPage={result.page} totalPages={result.totalPages} isFetching={query.isFetching} onPageChange={(page) => changeFilters({ page })} />
-        </>
-      )}
-    </section>
+    <PageTransition>
+      <section className="space-y-6">
+        <AdminPageHeader
+          title="Quản lý coupon"
+          description="Hiệu lực hiển thị theo giờ Việt Nam; checkout kiểm tra điều kiện và tính giảm giá trên máy chủ."
+          actions={canManage ? <CouponActionDialog {...actionProps} /> : undefined}
+        />
+        {!canManage && (
+          <p className="text-sm text-muted-foreground">
+            Bạn có quyền xem danh sách coupon.
+          </p>
+        )}
+        <CouponFiltersForm key={serializeCouponFilters(filters).toString()} filters={filters} onChange={changeFilters} />
+        {notice && (
+          <div
+            role="status"
+            className="flex items-start gap-2.5 rounded-2xl border border-emerald-400/30 bg-emerald-400/10 p-4 text-sm leading-6 text-emerald-200"
+          >
+            <CheckCircle2 aria-hidden="true" className="mt-1 size-4 shrink-0" />
+            <p>{notice}</p>
+          </div>
+        )}
+        {blocked && (
+          <div
+            role="alert"
+            className="flex items-start gap-2.5 rounded-2xl border border-amber-400/30 bg-amber-400/10 p-4 text-sm text-amber-200"
+          >
+            <AlertCircle aria-hidden="true" className="mt-0.5 size-4 shrink-0" />
+            <p>
+              Thao tác ghi đã khóa. Hãy xác minh kết quả máy chủ trước khi mở lại trang để thao tác tiếp.
+            </p>
+          </div>
+        )}
+        {query.isPending && (
+          <div className="space-y-3">
+            <p role="status" className="sr-only">Đang tải coupon…</p>
+            {Array.from({ length: 4 }, (_, index) => (
+              <SkeletonBlock key={index} className="h-12 w-full rounded-xl" />
+            ))}
+          </div>
+        )}
+        {query.isError && (
+          <div
+            role="alert"
+            className="flex items-start gap-2.5 rounded-2xl border border-destructive/30 bg-destructive/10 p-4 text-sm text-destructive"
+          >
+            <AlertCircle aria-hidden="true" className="mt-0.5 size-4 shrink-0" />
+            <p>
+              {query.error.message} Nhấn F5 để tải lại trang. Dữ liệu cũ nếu còn hiển thị có thể chưa cập nhật.
+            </p>
+          </div>
+        )}
+        {query.data && (
+          <>
+            <p className="flex items-center gap-2 text-sm text-muted-foreground">
+              {query.isFetching && (
+                <LoaderCircle aria-hidden="true" className="size-3.5 animate-spin text-primary" />
+              )}
+              <span>
+                {result.totalItems} coupon phù hợp{query.isFetching ? " • Đang cập nhật…" : ""}
+              </span>
+            </p>
+            <DataTable caption="Danh sách coupon" columns={columns} rows={result.rows} rowKey={(coupon) => coupon.id} />
+            <Pagination currentPage={result.page} totalPages={result.totalPages} isFetching={query.isFetching} onPageChange={(page) => changeFilters({ page })} />
+          </>
+        )}
+      </section>
+    </PageTransition>
   );
 }
 
 function CouponFiltersForm({ filters, onChange }: { filters: CouponFilters; onChange: (patch: Partial<CouponFilters>) => void }) {
   const [keyword, setKeyword] = useState(filters.keyword);
-  const fieldClassName = "h-10 rounded-lg border border-input bg-background px-3 text-sm focus-visible:outline-2 focus-visible:outline-ring";
+  const fieldClassName = "form-control";
 
   function submit(event: SubmitEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -115,8 +212,11 @@ function CouponFiltersForm({ filters, onChange }: { filters: CouponFilters; onCh
   }
 
   return (
-    <form onSubmit={submit} className="flex flex-wrap items-end gap-4 rounded-xl border border-border bg-card p-4">
-      <label className="grid min-w-48 flex-1 gap-2 text-sm font-medium">
+    <form
+      onSubmit={submit}
+      className="surface-elevated flex flex-wrap items-end gap-4 rounded-2xl border border-border/80 p-4 shadow-md sm:p-5"
+    >
+      <label className="grid min-w-48 flex-1 gap-2 text-sm font-medium text-foreground">
         <span className="block">Tìm mã coupon</span>
         <input
           type="search"
@@ -126,8 +226,11 @@ function CouponFiltersForm({ filters, onChange }: { filters: CouponFilters; onCh
           className={fieldClassName}
         />
       </label>
-      <Button type="submit" variant="outline" className="h-10">Tìm kiếm</Button>
-      <label className="grid gap-2 text-sm font-medium">
+      <Button type="submit" className="btn-sheen h-11 min-h-11 gap-1.5 rounded-xl px-4">
+        <Search aria-hidden="true" className="size-3.5" />
+        <span>Tìm kiếm</span>
+      </Button>
+      <label className="grid gap-2 text-sm font-medium text-foreground">
         <span className="block">Trạng thái hiệu lực</span>
         <select
           value={filters.status}
@@ -138,7 +241,7 @@ function CouponFiltersForm({ filters, onChange }: { filters: CouponFilters; onCh
           {Object.entries(COUPON_STATUS_LABELS).map(([status, label]) => <option key={status} value={status}>{label}</option>)}
         </select>
       </label>
-      <label className="grid gap-2 text-sm font-medium">
+      <label className="grid gap-2 text-sm font-medium text-foreground">
         <span className="block">Số dòng</span>
         <select
           value={filters.size}
