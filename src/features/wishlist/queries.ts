@@ -84,16 +84,6 @@ export function useSetWishlist() {
       }
       assertSession(input);
     },
-    onSuccess: (_result, input) => {
-      if (input.userId !== userId || !isCurrentSession(input)) return;
-      toast.success(input.desired
-        ? "Đã thêm vào danh sách yêu thích."
-        : "Đã bỏ khỏi danh sách yêu thích.", {
-          id: "wishlist-feedback",
-          position: "bottom-right",
-          duration: 1500,
-        });
-    },
     onError: (error, input) => {
       if (input.userId !== userId || !isCurrentSession(input)) return;
       toast.error(error instanceof ApiError

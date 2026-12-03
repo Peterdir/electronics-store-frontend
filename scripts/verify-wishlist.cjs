@@ -194,7 +194,7 @@ test("DELETE 404 converges by GET; POST 404 remains an error", async (t) => {
   f.hooks.useSetWishlist().submit({ ...f.input, desired: false });
   await f.promises.at(-1);
   assert.deepEqual(f.client.getQueryData(f.key), []);
-  assert.equal(f.messages.at(-1).kind, "success");
+  assert.deepEqual(f.messages, []);
   f.hooks.useSetWishlist().submit(f.input);
   await assert.rejects(f.promises.at(-1));
   assert.equal(f.messages.at(-1).kind, "error");
