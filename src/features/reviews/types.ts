@@ -41,6 +41,10 @@ export interface UpdateReviewRequest {
 
 export interface PublicReview {
   id: ID;
+  customerName?: string | null;
+  reviewerName?: string | null;
+  fullName?: string | null;
+  userName?: string | null;
   rating: number;
   reviewText: string | null;
   imageUrl: string | null;

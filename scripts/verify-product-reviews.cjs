@@ -66,8 +66,9 @@ test("public review UI renders loading, errors, empty state, image, reply and es
   assert.match(render(), /Thử lại/);
   state = { data: { items: [], totalItems: 0, totalPages: 0, averageRating: 0 } };
   assert.match(render(), /chưa có đánh giá/);
-  state = { data: { items: [{ id: "1", rating: 4.5, createdAt: "2026-12-02", reviewText: "<script>alert(1)</script>", imageUrl: "/uploads/reviews/photo.png", adminReply: "Cảm ơn bạn" }], totalItems: 1, totalPages: 1, averageRating: 4.5 } };
+  state = { data: { items: [{ id: "1", customerName: "Nguyễn Văn A", rating: 4.5, createdAt: "2026-12-02", reviewText: "<script>alert(1)</script>", imageUrl: "/uploads/reviews/photo.png", adminReply: "Cảm ơn bạn" }], totalItems: 1, totalPages: 1, averageRating: 4.5 } };
   const html = render();
+  assert.match(html, /Nguyễn Văn A/);
   assert.match(html, /4.5/);
   assert.match(html, /Phản hồi từ cửa hàng/);
   assert.match(html, /Cảm ơn bạn/);
