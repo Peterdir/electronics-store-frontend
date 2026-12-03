@@ -9,12 +9,6 @@ export interface AdminNavigationItem {
 
 export const adminNavigation: readonly AdminNavigationItem[] = [
     {
-        to: "/admin",
-        label: "Trang quản trị",
-        permission: "admin.access",
-        end: true,
-    },
-    {
         to: "/admin/reports",
         label: "Báo cáo doanh thu",
         permission: "report.view",
