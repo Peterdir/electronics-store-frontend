@@ -1,15 +1,35 @@
-import { Link } from 'react-router'
+import { Home, LogIn, ShieldAlert } from "lucide-react";
+import { Link } from "react-router";
+import { ErrorStateShell } from "./ErrorStateShell";
 
 export function ForbiddenPage() {
-    return (
-        <main className="mx-auto flex flex-col min-h-[60vh] max-w-xl justify-center items-center gap-4 px-4 py-12 text-center">
-            <p className="text-sm font-semibold tracking-wide text-primary">Lỗi 403</p>
+  return (
+    <ErrorStateShell
+      code="403"
+      badge="Lỗi 403"
+      tone="warning"
+      icon={<ShieldAlert aria-hidden="true" className="size-6" />}
+      title="Bạn không có quyền truy cập"
+      description="Tài khoản hiện tại không được phép xem nội dung này."
+      actions={
+        <>
+          <Link
+            to="/"
+            className="btn-sheen inline-flex min-h-11 items-center justify-center gap-2 rounded-xl bg-primary px-5 text-sm font-semibold text-primary-foreground shadow-sm transition-colors hover:bg-primary/90 focus-visible:outline-2 focus-visible:outline-ring"
+          >
+            <Home aria-hidden="true" className="size-4" />
+            <span>Về trang chủ</span>
+          </Link>
 
-            <h1 className="text-2xl font-semibold">Bạn không có quyền truy cập</h1>
-
-            <p className="text-muted-foreground">Tài khoản hiện tại không được phép xem nội dung này</p>
-
-            <Link to="/" className="text-primary underline underline-offset-4">Về trang chủ</Link>
-        </main>
-    )
+          <Link
+            to="/login"
+            className="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl border border-border/80 bg-background/60 px-5 text-sm font-medium text-foreground transition-colors hover:border-primary/40 hover:bg-accent/50 focus-visible:outline-2 focus-visible:outline-ring"
+          >
+            <LogIn aria-hidden="true" className="size-4" />
+            <span>Đăng nhập</span>
+          </Link>
+        </>
+      }
+    />
+  );
 }

@@ -1,23 +1,35 @@
-import {Link} from 'react-router'
+import { Compass, Home, ShoppingBag } from "lucide-react";
+import { Link } from "react-router";
+import { ErrorStateShell } from "./ErrorStateShell";
 
 export function NotFoundPage() {
-    return (
-        <main className="mx-auto flex flex-col min-h-[60vh] max-w-xl items-center justify-center gap-4 px-4 py-12 text-center">
-            <p className="text-sm font-semibold tracking-wide text-primary">
-                Lỗi 404
-            </p>
+  return (
+    <ErrorStateShell
+      code="404"
+      badge="Lỗi 404"
+      tone="primary"
+      icon={<Compass aria-hidden="true" className="size-6" />}
+      title="Không tìm thấy trang"
+      description="Đường dẫn này không tồn tại hoặc đã bị thay đổi."
+      actions={
+        <>
+          <Link
+            to="/"
+            className="btn-sheen inline-flex min-h-11 items-center justify-center gap-2 rounded-xl bg-primary px-5 text-sm font-semibold text-primary-foreground shadow-sm transition-colors hover:bg-primary/90 focus-visible:outline-2 focus-visible:outline-ring"
+          >
+            <Home aria-hidden="true" className="size-4" />
+            <span>Về trang chủ</span>
+          </Link>
 
-            <h1 className="text-2xl font-semibold">
-                Không tìm thấy trang
-            </h1>
-
-            <p className="text-muted-foreground">
-                Đường dẫn này không tồn tại hoặc đã bị thay đổi
-            </p>
-            
-            <Link to ="/" className="text-primary underline underline-offset-4">
-                Về trang chủ
-            </Link>
-        </main>
-    )
+          <Link
+            to="/products"
+            className="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl border border-border/80 bg-background/60 px-5 text-sm font-medium text-foreground transition-colors hover:border-primary/40 hover:bg-accent/50 focus-visible:outline-2 focus-visible:outline-ring"
+          >
+            <ShoppingBag aria-hidden="true" className="size-4" />
+            <span>Khám phá sản phẩm</span>
+          </Link>
+        </>
+      }
+    />
+  );
 }

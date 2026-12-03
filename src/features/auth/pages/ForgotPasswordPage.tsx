@@ -1,113 +1,184 @@
-import { useForm } from "react-hook-form"
-import { zodResolver } from "@hookform/resolvers/zod"
-import { Link } from "react-router"
-import { Button } from "@/components/ui/button"
-import { ApiError } from "@/shared/api/errors"
-import { useForgotPassword } from "../queries"
-import { forgotPasswordSchema, type ForgotPasswordFormValues } from "../schemas"
+import { zodResolver } from "@hookform/resolvers/zod";
+import {
+  AlertCircle,
+  ArrowLeft,
+  ArrowRight,
+  KeyRound,
+  LoaderCircle,
+  Mail,
+  MailCheck,
+} from "lucide-react";
+import { AnimatePresence } from "motion/react";
+import * as m from "motion/react-m";
+import { useForm } from "react-hook-form";
+import { Link } from "react-router";
+import { Button } from "@/components/ui/button";
+import { ApiError } from "@/shared/api/errors";
+import { EASE_OUT_EXPO } from "@/shared/motion/presets";
+import { AuthCardShell } from "../components/AuthCardShell";
+import { useForgotPassword } from "../queries";
+import {
+  forgotPasswordSchema,
+  type ForgotPasswordFormValues,
+} from "../schemas";
 
 export function ForgotPasswordPage() {
-    const request = useForgotPassword()
-    const {
-        register,
-        handleSubmit,
-        clearErrors,
-        setError,
-        formState: { errors },
-    } = useForm<ForgotPasswordFormValues>({
-        resolver: zodResolver(forgotPasswordSchema),
-        defaultValues: { email: "" },
-    })
+  const request = useForgotPassword();
+  const {
+    register,
+    handleSubmit,
+    clearErrors,
+    setError,
+    formState: { errors },
+  } = useForm<ForgotPasswordFormValues>({
+    resolver: zodResolver(forgotPasswordSchema),
+    defaultValues: { email: "" },
+  });
 
-    function onSubmit(values: ForgotPasswordFormValues) {
-        if (request.isPending) return
-        clearErrors()
-        request.mutate(values, {
-            onError: (error) => {
-                if (error instanceof ApiError && error.fieldErrors?.email) {
-                    setError("email", { type: "server", message: error.fieldErrors.email })
-                    return
+  function onSubmit(values: ForgotPasswordFormValues) {
+    if (request.isPending) return;
+    clearErrors();
+    request.mutate(values, {
+      onError: (error) => {
+        if (error instanceof ApiError && error.fieldErrors?.email) {
+          setError("email", {
+            type: "server",
+            message: error.fieldErrors.email,
+          });
+          return;
+        }
+        setError("root.server", {
+          message:
+            "Nếu email này đã đăng ký, bạn sẽ nhận được hướng dẫn đặt lại mật khẩu.",
+        });
+      },
+    });
+  }
+
+  return (
+    <AuthCardShell
+      icon={<KeyRound aria-hidden="true" className="size-5" />}
+      title="Quên mật khẩu"
+      subtitle="Nhập email tài khoản để nhận liên kết đặt lại mật khẩu."
+      footer={
+        <div className="text-center">
+          <Link
+            to="/login"
+            className="inline-flex items-center gap-1.5 font-semibold text-primary hover:underline focus-visible:outline-2 focus-visible:outline-ring"
+          >
+            <ArrowLeft aria-hidden="true" className="size-3.5" />
+            <span>Quay lại đăng nhập</span>
+          </Link>
+        </div>
+      }
+    >
+      <form
+        noValidate
+        onSubmit={handleSubmit(onSubmit)}
+        className="mt-6 space-y-4"
+      >
+        <fieldset disabled={request.isPending} className="space-y-4">
+          <div className="space-y-1.5">
+            <label
+              htmlFor="forgot-email"
+              className="block text-sm font-medium text-foreground"
+            >
+              Email
+            </label>
+            <div className="relative">
+              <Mail
+                aria-hidden="true"
+                className="pointer-events-none absolute left-3.5 top-1/2 size-4 -translate-y-1/2 text-muted-foreground"
+              />
+              <input
+                {...register("email")}
+                id="forgot-email"
+                type="email"
+                autoComplete="email"
+                placeholder="user@gmail.com"
+                aria-invalid={Boolean(errors.email)}
+                aria-describedby={
+                  errors.email ? "forgot-email-error" : undefined
                 }
-                setError("root.server", {
-                    message: "Nếu email này đã đăng ký, bạn sẽ nhận được hướng dẫn đặt lại mật khẩu.",
-                })
-            },
-        })
-    }
+                className="form-control pl-10"
+              />
+            </div>
+            {errors.email && (
+              <p
+                id="forgot-email-error"
+                role="alert"
+                className="text-xs font-medium text-destructive"
+              >
+                {errors.email.message}
+              </p>
+            )}
+          </div>
 
-    return (
-        <section className="mx-auto w-full max-w-md rounded-2xl border border-border bg-card p-6 text-card-foreground shadow-sm sm:p-8">
-            <h1 className="text-2xl font-bold">
-                Quên mật khẩu
-            </h1>
-            <p className="mt-2 text-sm text-muted-foreground">
-                Nhập email tài khoản để nhận liên kết đặt lại mật khẩu.
-            </p>
-            <form 
-                noValidate 
-                onSubmit={handleSubmit(onSubmit)} 
-                className="mt-6 space-y-4"
+          <Button
+            type="submit"
+            className="btn-sheen group min-h-11 w-full gap-2 rounded-xl text-sm font-semibold"
+          >
+            {request.isPending ? (
+              <>
+                <LoaderCircle
+                  aria-hidden="true"
+                  className="size-4 motion-safe:animate-spin"
+                />
+                <span>Đang gửi...</span>
+              </>
+            ) : (
+              <>
+                <span>Gửi liên kết đặt lại</span>
+                <ArrowRight
+                  aria-hidden="true"
+                  className="size-4 transition-transform duration-200 group-hover:translate-x-0.5"
+                />
+              </>
+            )}
+          </Button>
+        </fieldset>
+
+        <AnimatePresence>
+          {errors.root?.server && (
+            <m.p
+              key="forgot-server-error"
+              initial={{ opacity: 0, y: -4 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0, y: -4 }}
+              transition={{ duration: 0.18, ease: EASE_OUT_EXPO }}
+              role="alert"
+              className="flex items-start gap-2 rounded-xl border border-destructive/30 bg-destructive/10 p-3 text-xs font-medium text-destructive"
             >
-                <fieldset 
-                    disabled={request.isPending} 
-                    className="space-y-4"
-                >
-                    <div className="space-y-2">
-                        <label 
-                            htmlFor="forgot-email" 
-                            className="block text-sm font-medium"
-                        >
-                                Email
-                        </label>
-                        <input
-                            {...register("email")}
-                            id="forgot-email"
-                            type="email"
-                            autoComplete="email"
-                            aria-invalid={Boolean(errors.email)}
-                            aria-describedby={errors.email ? "forgot-email-error" : undefined}
-                            className="form-control"
-                        />
-                        {errors.email && (
-                            <p 
-                                id="forgot-email-error" 
-                                role="alert" 
-                                className="text-sm text-destructive"
-                            >
-                                {errors.email.message}
-                            </p>
-                        )}
-                    </div>
-                    <Button 
-                        type="submit" 
-                        className="min-h-11 w-full"
-                    >
-                        {request.isPending ? "Đang gửi..." : "Gửi liên kết đặt lại"}
-                    </Button>
-                </fieldset>
-                {errors.root?.server && (
-                    <p 
-                        role="alert" 
-                        className="text-sm text-destructive"
-                    >
-                        {errors.root.server.message}
-                    </p>
-                )}
-                {request.isSuccess && (
-                    <p 
-                        role="status" 
-                        className="text-sm text-muted-foreground"
-                    >
-                        Yêu cầu đã được xử lý. Hãy kiểm tra hộp thư và thư mục spam để mở liên kết đặt lại mật khẩu.
-                    </p>
-                )}
-            </form>
-            <Link 
-                to="/login" 
-                className="mt-6 inline-block text-sm text-primary underline"
+              <AlertCircle
+                aria-hidden="true"
+                className="mt-0.5 size-4 shrink-0"
+              />
+              <span>{errors.root.server.message}</span>
+            </m.p>
+          )}
+
+          {request.isSuccess && (
+            <m.p
+              key="forgot-success"
+              initial={{ opacity: 0, y: -4 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0, y: -4 }}
+              transition={{ duration: 0.18, ease: EASE_OUT_EXPO }}
+              role="status"
+              className="flex items-start gap-2 rounded-xl border border-emerald-500/30 bg-emerald-500/10 p-3 text-xs font-medium leading-5 text-emerald-300"
             >
-                Quay lại đăng nhập
-            </Link>
-        </section>
-    )
+              <MailCheck
+                aria-hidden="true"
+                className="mt-0.5 size-4 shrink-0"
+              />
+              <span>
+                Yêu cầu đã được xử lý. Hãy kiểm tra hộp thư và thư mục spam để
+                mở liên kết đặt lại mật khẩu.
+              </span>
+            </m.p>
+          )}
+        </AnimatePresence>
+      </form>
+    </AuthCardShell>
+  );
 }
