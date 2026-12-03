@@ -5,9 +5,25 @@ import { fileURLToPath } from 'node:url'
 
 
 // https://vite.dev/config/
-export default defineConfig(({ mode }) => {
+export default defineConfig(({ mode, isPreview }) => {
   const fileEnv = loadEnv(mode, process.cwd(), "VITE_");
-  const backendOrigin = fileEnv.VITE_BACKEND_ORIGIN || "http://localhost:8080";
+  const devEnv = isPreview ? loadEnv("development", process.cwd(), "VITE_") : {};
+  const backendOrigin =
+    process.env.VITE_BACKEND_ORIGIN ||
+    fileEnv.VITE_BACKEND_ORIGIN ||
+    devEnv.VITE_BACKEND_ORIGIN ||
+    "http://localhost:8080";
+
+  const apiProxy = {
+    "/api": {
+      target: backendOrigin,
+      changeOrigin: true,
+    },
+    "/uploads": {
+      target: backendOrigin,
+      changeOrigin: true,
+    },
+  };
 
   return {
     plugins: [react(), tailwindcss()],
@@ -21,16 +37,12 @@ export default defineConfig(({ mode }) => {
     server: {
       port: 3000,
       strictPort: true,
-      proxy: {
-        "/api": {
-          target: backendOrigin,
-          changeOrigin: true,
-        },
-        "/uploads": {
-          target: backendOrigin,
-          changeOrigin: true,
-        },
-      },
+      proxy: apiProxy,
+    },
+
+    preview: {
+      port: 3000,
+      proxy: apiProxy,
     },
   };
 })
