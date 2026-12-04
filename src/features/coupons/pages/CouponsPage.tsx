@@ -13,24 +13,34 @@ export function CouponsPage({ mine = false }: { mine?: boolean }) {
   const collect = useCollectCoupon();
   const user = useSession(state => state.user);
   const token = useSession(state => state.token);
-  const [notice, setNotice] = useState("");
+  const [notice, setNotice] = useState<{
+    userId: string;
+    token: string;
+    message: string;
+  } | null>(null);
   const [now, setNow] = useState(Date.now);
   const query = mine ? collectedQuery : availableQuery;
   const signedIn = Boolean(user && token && !isExpired(token));
+  const noticeMessage = notice && notice.userId === user?.id && notice.token === token
+    ? notice.message
+    : "";
   const collectedIds = new Set(collectedQuery.data?.map(coupon => coupon.id));
 
   useEffect(() => { const timer = window.setInterval(() => setNow(Date.now()), 30_000); return () => window.clearInterval(timer); }, []);
-  useEffect(() => { setNotice(""); }, [user?.id, token]);
 
   async function handleCollect(id: string) {
     if (!user || !token || collect.isPending) return;
     const userId = user.id;
-    setNotice("");
+    setNotice(null);
     try {
       await collect.mutateAsync({ id, userId, token });
-      if (useSession.getState().user?.id === userId && useSession.getState().token === token) setNotice("Đã lưu mã vào tài khoản của bạn.");
+      if (useSession.getState().user?.id === userId && useSession.getState().token === token) {
+        setNotice({ userId, token, message: "Đã lưu mã vào tài khoản của bạn." });
+      }
     } catch (error) {
-      if (useSession.getState().user?.id === userId && useSession.getState().token === token) setNotice(error instanceof Error ? error.message : "Không thể thu thập mã. Vui lòng thử lại.");
+      if (useSession.getState().user?.id === userId && useSession.getState().token === token) {
+        setNotice({ userId, token, message: error instanceof Error ? error.message : "Không thể thu thập mã. Vui lòng thử lại." });
+      }
     }
   }
 
@@ -43,7 +53,7 @@ export function CouponsPage({ mine = false }: { mine?: boolean }) {
         </div>
         <Link className="text-sm font-medium text-primary hover:underline" to={mine ? "/coupons" : "/account/coupons"}>{mine ? "Khám phá ưu đãi" : "Mã đã thu thập"}</Link>
       </div>
-      {notice && <p role="status" className="rounded-xl border border-border p-3 text-sm">{notice}</p>}
+      {noticeMessage && <p role="status" className="rounded-xl border border-border p-3 text-sm">{noticeMessage}</p>}
       {query.fetchStatus === "paused" && <p role="status">Đang chờ kết nối mạng…</p>}
       {query.isPending && query.fetchStatus !== "paused" && <p role="status">Đang tải mã giảm giá…</p>}
       {query.isError && <div role="alert" className="space-y-2 rounded-xl border border-destructive/30 p-4"><p>Không tải được mã giảm giá.</p><button type="button" className="text-primary underline" onClick={() => void query.refetch()}>Thử lại</button></div>}

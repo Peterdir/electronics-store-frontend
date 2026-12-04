@@ -107,3 +107,28 @@ test('Checkout offers saved codes and disables ineligible codes; guests see the 
   assert.match(html, /Khám phá mã giảm giá/);
   assert.doesNotMatch(html, /<select/);
 });
+
+test('Coupon notices are visible only to the account and token that created them', () => {
+  let state = { user: { id: '7' }, token: 'one' };
+  const notice = { userId: '7', token: 'one', message: 'Đã lưu mã vào tài khoản của bạn.' };
+  const load = loader({
+    react: { ...React, useState: initial => [typeof initial === 'function' ? Date.now() : notice, () => {}] },
+    '@/shared/auth/session.store': { useSession: select => select(state) },
+    '@/shared/auth/jwt': { isExpired: () => false },
+    '@/features/coupons/queries': {
+      useAvailableCoupons: () => ({ isSuccess: true, data: [] }),
+      useCollectedCoupons: () => ({ isSuccess: true, data: [] }),
+      useCollectCoupon: () => ({}),
+    },
+    'react-router': { Link: ({ to, children }) => React.createElement('a', { href: to }, children) },
+  });
+  const { CouponsPage } = load('@/features/coupons/pages/CouponsPage');
+  const render = () => renderToStaticMarkup(React.createElement(CouponsPage));
+  assert.match(render(), /Đã lưu mã vào tài khoản của bạn/);
+  state = { user: { id: '8' }, token: 'one' };
+  assert.doesNotMatch(render(), /Đã lưu mã vào tài khoản của bạn/);
+  state = { user: { id: '7' }, token: 'two' };
+  assert.doesNotMatch(render(), /Đã lưu mã vào tài khoản của bạn/);
+  state = { user: null, token: null };
+  assert.doesNotMatch(render(), /Đã lưu mã vào tài khoản của bạn/);
+});
