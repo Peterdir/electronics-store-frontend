@@ -1,4 +1,5 @@
-import { createBrowserRouter, Navigate } from "react-router";
+import { createBrowserRouter, Navigate, type RouteObject } from "react-router";
+import { NavigationLayout } from "./layouts/NavigationLayout";
 import { StorefrontLayout } from "./layouts/StorefrontLayout";
 import { HomePage } from "../features/home/pages/HomePage";
 import { NotFoundPage } from "./pages/NotFoundPage";
@@ -34,7 +35,7 @@ import { ReturnRequestPage } from "@/features/returns/pages/ReturnRequestPage";
 import { PolicyPage } from "@/features/policies/pages/PolicyPage";
 import { CouponsPage } from "@/features/coupons/pages/CouponsPage";
 
-export const router = createBrowserRouter([
+const routes: RouteObject[] = [
     {
         path: '/',
         Component: StorefrontLayout,
@@ -281,4 +282,8 @@ export const router = createBrowserRouter([
         Component: NotFoundPage,
         ErrorBoundary: RouteErrorBoundary,
     },
-])
+];
+
+export const router = createBrowserRouter([
+    { Component: NavigationLayout, children: routes },
+]);

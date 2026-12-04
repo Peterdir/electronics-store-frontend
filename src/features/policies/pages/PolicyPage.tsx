@@ -1,5 +1,4 @@
-import { useLayoutEffect } from "react";
-import { Link, NavLink, useLocation, useParams } from "react-router";
+import { Link, NavLink, useParams } from "react-router";
 import { ArrowLeft } from "lucide-react";
 import { ApiError } from "@/shared/api/errors";
 import { PageTransition } from "@/shared/motion/PageTransition";
@@ -11,13 +10,8 @@ import { PolicyContent } from "../components/PolicyContent";
 
 export function PolicyPage() {
   const { slug = "" } = useParams<{ slug: string }>();
-  const { key, hash } = useLocation();
   const query = usePolicy(slug);
   const missing = !slug || (query.error instanceof ApiError && query.error.status === 404);
-
-  useLayoutEffect(() => {
-    if (!hash) window.scrollTo({ top: 0, left: 0, behavior: "instant" });
-  }, [key, hash]);
 
   return (
     <PageTransition>
