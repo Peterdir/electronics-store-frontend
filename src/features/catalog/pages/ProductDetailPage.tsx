@@ -138,15 +138,22 @@ export function ProductDetailPage() {
         Number(b.isPrimary === true) - Number(a.isPrimary === true) ||
         a.displayOrder - b.displayOrder,
     )
-    .map((image) => image.imageUrl)
-    .filter((url) => url.trim().length > 0);
+    .map((image) => image.imageUrl.trim())
+    .filter((url) => url.length > 0);
 
   const fallbackImages = selectedVariant?.imageUrl
     ? [selectedVariant.imageUrl]
-    : (product.images ?? []);
+    : [];
 
   const galleryImages = [
-    ...new Set(variantImages.length > 0 ? variantImages : fallbackImages),
+    ...new Set(
+      [
+        ...(variantImages.length > 0 ? variantImages : fallbackImages),
+        ...(product.images ?? []),
+      ]
+        .map((url) => url.trim())
+        .filter((url) => url.length > 0),
+    ),
   ];
 
   const breadcrumbText =

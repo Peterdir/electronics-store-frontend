@@ -35,7 +35,7 @@ export function DiscoverySection({
 }: DiscoverySectionProps) {
   return (
     <Reveal direction="up" distance={14}>
-      <section className="surface-elevated relative overflow-hidden rounded-2xl border border-border/80 p-4 sm:p-5 lg:px-5 lg:py-4">
+      <section className="surface-elevated relative overflow-hidden rounded-2xl border border-border/80 p-4 sm:p-5">
         <div
           aria-hidden="true"
           className="pointer-events-none absolute inset-x-0 top-0 h-px bg-gradient-to-r from-primary/35 via-primary/10 to-transparent"
@@ -81,17 +81,17 @@ export function DiscoverySection({
         {tiles?.length === 0 ? (
           <p className="text-sm text-muted-foreground">{emptyText}</p>
         ) : tiles === undefined ? (
-          <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-3 md:grid-cols-4 lg:min-h-24 lg:grid-cols-6 lg:content-start lg:gap-2.5">
+          <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6">
             {skeletonVisibility.map((visibility, column) => (
               <div
                 key={column}
                 aria-hidden="true"
-                className={`${visibility} rounded-xl border border-border/70 bg-background/50 p-3 lg:flex lg:min-h-12 lg:items-center lg:gap-2.5 lg:px-3 lg:py-2`}
+                className={`${visibility} rounded-xl border border-border/70 bg-background/50 p-3`}
               >
-                <div className="shimmer-skeleton aspect-square rounded-lg lg:size-9 lg:shrink-0" />
-                <div className="mt-2.5 space-y-1.5 lg:mt-0 lg:flex-1">
-                  <div className="shimmer-skeleton mx-auto h-3 w-2/3 rounded lg:mx-0 lg:w-4/5" />
-                  <div className="shimmer-skeleton mx-auto hidden h-2.5 w-1/2 rounded lg:mx-0 lg:block" />
+                <div className="shimmer-skeleton mx-auto aspect-square w-full max-w-20 rounded-lg sm:max-w-24" />
+                <div className="mt-2.5 space-y-2">
+                  <div className="shimmer-skeleton mx-auto h-5 w-2/3 rounded" />
+                  <div className="shimmer-skeleton mx-auto h-3 w-1/2 rounded" />
                 </div>
               </div>
             ))}
@@ -100,7 +100,7 @@ export function DiscoverySection({
           <StaggerGroup
             inView
             staggerChildren={0.035}
-            className="grid grid-cols-2 gap-2.5 sm:grid-cols-3 md:grid-cols-4 lg:min-h-24 lg:grid-cols-6 lg:content-start lg:gap-2.5"
+            className="grid grid-cols-2 gap-3 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6"
           >
             {tiles}
           </StaggerGroup>

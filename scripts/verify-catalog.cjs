@@ -219,6 +219,7 @@ test("Mở chi tiết sản phẩm khác danh mục cũng dọn so sánh sau khi
     react: { ...React, useEffect: (effect) => effects.push(effect) },
     "react-router": {
       useParams: () => ({ id: "2" }),
+      useLocation: () => ({ key: "detail", hash: "" }),
       Link: ({ children }) => React.createElement("a", null, children),
     },
     "@/features/catalog/queries": { useGetProductDetails: () => ({
@@ -248,6 +249,62 @@ test("Mở chi tiết sản phẩm khác danh mục cũng dọn so sánh sau khi
   ready = true;
   render();
   assert.deepEqual(store.getState().compareIds, []);
+});
+
+test("Chi tiết giữ ảnh chung cùng ảnh biến thể, ưu tiên ảnh chính và loại URL trùng/rỗng", () => {
+  let galleryImages;
+  const firstVariant = {
+    id: "11", status: "ACTIVE", imageUrl: "/primary.jpg", images: [
+      { imageUrl: "/detail.jpg", isPrimary: false, displayOrder: 2 },
+      { imageUrl: "/primary.jpg", isPrimary: true, displayOrder: 1 },
+      { imageUrl: "/side.jpg", isPrimary: false, displayOrder: 0 },
+    ],
+  };
+  let product = {
+    id: "2", name: "Sản phẩm", averageRating: null,
+    images: ["/primary.jpg", "/shared.jpg", " /shared.jpg ", "", "   "],
+    variants: [{ id: "10", status: "INACTIVE", imageUrl: "/inactive.jpg" }, firstVariant],
+  };
+  const load = createLoader({
+    "react-router": {
+      useParams: () => ({ id: "2" }),
+      useLocation: () => ({ key: "detail", hash: "" }),
+      Link: ({ children }) => React.createElement("a", null, children),
+    },
+    "@/features/catalog/compare.store": { useCompare: () => () => {} },
+    "@/features/catalog/queries": { useGetProductDetails: () => ({ isSuccess: true, data: product }) },
+    "@/features/catalog/components/ProductGallery": { ProductGallery: ({ images }) => { galleryImages = images; return null; } },
+    "@/features/catalog/components/SpecTable": { SpecTable: () => null },
+    "@/features/catalog/components/ProductPurchaseOptions": { ProductPurchaseOptions: () => null },
+    "@/features/catalog/components/CompareToggleButton": { CompareToggleButton: () => null },
+    "@/features/reviews/components/ProductReviews": { ProductReviews: () => null },
+    "@/features/reviews/publicQueries": { useProductReviews: () => ({ data: undefined }) },
+    "@/features/wishlist": { WishlistToggleButton: () => null },
+  });
+  const { ProductDetailPage } = load("@/features/catalog/pages/ProductDetailPage");
+  const render = () => renderToStaticMarkup(React.createElement(ProductDetailPage));
+  render();
+  assert.deepEqual(galleryImages, ["/primary.jpg", "/side.jpg", "/detail.jpg", "/shared.jpg"]);
+  assert.deepEqual(firstVariant.images.map(image => image.imageUrl), ["/detail.jpg", "/primary.jpg", "/side.jpg"]);
+
+  // Seed: ba ảnh chung, một ảnh riêng trùng với ảnh chung đầu tiên.
+  product = { ...product, images: ["/front.jpg", "/back.jpg", "/angle.jpg"], variants: [
+    { ...firstVariant, imageUrl: "/front.jpg", images: [{ imageUrl: "/front.jpg", isPrimary: true, displayOrder: 0 }] },
+  ] };
+  render();
+  assert.deepEqual(galleryImages, ["/front.jpg", "/back.jpg", "/angle.jpg"]);
+
+  for (const images of [null, [], [{ imageUrl: "   ", displayOrder: 0 }]]) {
+    product = { ...product, variants: [{ ...firstVariant, imageUrl: "/variant.jpg", images }] };
+    render();
+    assert.deepEqual(galleryImages, ["/variant.jpg", "/front.jpg", "/back.jpg", "/angle.jpg"]);
+  }
+  product = { ...product, variants: [] };
+  render();
+  assert.deepEqual(galleryImages, ["/front.jpg", "/back.jpg", "/angle.jpg"]);
+  product = { ...product, images: null };
+  render();
+  assert.deepEqual(galleryImages, []);
 });
 
 test("Thanh so sánh tải tên/ảnh/giá từng sản phẩm và chỉ mở so sánh từ hai sản phẩm", () => {

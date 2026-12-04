@@ -26,7 +26,7 @@ export function BrandStrip({ brands }: { brands: BrandResponse[] | undefined }) 
             imageUrl={brand.logo}
             count={brand.totalProducts}
             imageFit="contain"
-            imageClassName="rounded-md bg-slate-100/95 p-1.5"
+            imageClassName="rounded-md bg-slate-100/95 p-2.5"
             to={`/products?brandId=${brand.id}`}
           />
         </StaggerItem>

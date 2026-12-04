@@ -5,7 +5,7 @@ import {
   useGetProducts,
 } from "@/features/catalog/queries";
 import { ProductGrid } from "@/features/catalog/components/ProductGrid";
-import { ProductSort } from "@/shared/types/enums";
+import { ActiveStatus, ProductSort } from "@/shared/types/enums";
 import { CategoryMenu } from "@/features/catalog/components/CategoryMenu";
 import { BrandStrip } from "@/features/catalog/components/BrandStrip";
 import { ArrowRight, ArrowRightLeft, Sparkles } from "lucide-react";
@@ -21,8 +21,12 @@ export function HomePage() {
     sort: ProductSort.NEWEST,
   });
 
-  const activeCategoryCount = categoryQuery.data?.length;
-  const activeBrandCount = brandQuery.data?.length;
+  const activeCategoryCount = categoryQuery.data?.filter(
+    (category) => category.status === ActiveStatus.ACTIVE,
+  ).length;
+  const activeBrandCount = brandQuery.data?.filter(
+    (brand) => brand.status === ActiveStatus.ACTIVE,
+  ).length;
 
   return (
     <div className="space-y-8 lg:space-y-6">
