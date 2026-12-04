@@ -25,6 +25,7 @@ export function SearchSuggestDropdown({
                     role="option"
                     aria-selected={activeIndex === index}
                     onMouseEnter={() => onActiveIndexChange(index)}
+                    onMouseLeave={() => onActiveIndexChange(-1)}
                     onMouseDown={(event) => event.preventDefault()}
                     onClick={() => onSelect(suggestion)}
                     className={
