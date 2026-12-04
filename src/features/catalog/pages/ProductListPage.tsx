@@ -72,35 +72,28 @@ export function ProductListPage() {
 
   const keyword = (searchParams.get("q") ?? "").trim();
   const requestedCategoryId = parseId(searchParams.get("categoryId"));
-  const categoryId =
-    categories.find((category) => category.id === requestedCategoryId)?.id ??
-    categories[0]?.id;
-  const hasSelectedCategory =
-    categoryId !== undefined && requestedCategoryId === categoryId;
+  const categoryId = categories.find(
+    (category) => category.id === requestedCategoryId,
+  )?.id;
   const categoryName = categories.find(
     (category) => category.id === categoryId,
   )?.name;
   const setCompareCategory = useCompare((state) => state.setCategory);
 
   useEffect(() => {
-    if (categoriesQuery.isSuccess && hasSelectedCategory && categoryName) {
+    if (categoriesQuery.isSuccess && categoryName) {
       setCompareCategory(categoryName);
     }
   }, [
     categoriesQuery.isSuccess,
-    hasSelectedCategory,
     categoryName,
     setCompareCategory,
   ]);
 
   const brandId = parseId(searchParams.get("brandId"));
   const brandsQuery = useGetBrands(categoryId);
-  const minPrice = hasSelectedCategory
-    ? parseUrlPrice(searchParams.get("minPrice"))
-    : undefined;
-  const maxPrice = hasSelectedCategory
-    ? parseUrlPrice(searchParams.get("maxPrice"))
-    : undefined;
+  const minPrice = parseUrlPrice(searchParams.get("minPrice"));
+  const maxPrice = parseUrlPrice(searchParams.get("maxPrice"));
   const sort = parseSort(searchParams.get("sort"));
 
   const rawPage = searchParams.get("page");
@@ -119,17 +112,17 @@ export function ProductListPage() {
       page: currentPage - 1,
       size: 12,
     },
-    categoriesQuery.isSuccess && hasSelectedCategory,
+    categoriesQuery.isSuccess,
   );
 
   useEffect(() => {
-    if (!categoriesQuery.isSuccess || !categoryId || hasSelectedCategory)
+    if (!categoriesQuery.isSuccess || !searchParams.has("categoryId") || categoryId)
       return;
 
     setSearchParams(
       (currentParams) => {
         const nextParams = new URLSearchParams(currentParams);
-        nextParams.set("categoryId", categoryId);
+        nextParams.delete("categoryId");
         nextParams.delete("minPrice");
         nextParams.delete("maxPrice");
         nextParams.set("page", "1");
@@ -140,7 +133,7 @@ export function ProductListPage() {
   }, [
     categoriesQuery.isSuccess,
     categoryId,
-    hasSelectedCategory,
+    searchParams,
     setSearchParams,
   ]);
 
@@ -163,7 +156,7 @@ export function ProductListPage() {
     const totalPages = productsQuery.data?.totalPages;
 
     if (
-      !hasSelectedCategory ||
+      !categoriesQuery.isSuccess ||
       productsQuery.isError ||
       productsQuery.isPlaceholderData ||
       totalPages === undefined
@@ -186,7 +179,7 @@ export function ProductListPage() {
     );
   }, [
     currentPage,
-    hasSelectedCategory,
+    categoriesQuery.isSuccess,
     productsQuery.data?.totalPages,
     productsQuery.isError,
     productsQuery.isPlaceholderData,
@@ -210,7 +203,11 @@ export function ProductListPage() {
       (currentParams) => {
         const nextParams = new URLSearchParams(currentParams);
 
-        nextParams.set("categoryId", filters.categoryId);
+        if (filters.categoryId) {
+          nextParams.set("categoryId", filters.categoryId);
+        } else {
+          nextParams.delete("categoryId");
+        }
 
         if (filters.brandId) {
           nextParams.set("brandId", filters.brandId);
@@ -285,7 +282,6 @@ export function ProductListPage() {
       key: `brand:${brandId}`,
       label: activeBrandName,
       onClear: () => {
-        if (!categoryId) return;
         applyFilters({
           categoryId,
           minPrice,
@@ -308,7 +304,6 @@ export function ProductListPage() {
       key: `price:${minPrice ?? ""}-${maxPrice ?? ""}`,
       label: priceLabel,
       onClear: () => {
-        if (!categoryId) return;
         applyFilters({
           categoryId,
           brandId,
@@ -323,7 +318,6 @@ export function ProductListPage() {
       key: `sort:${sort}`,
       label: `Sắp xếp: ${SORT_LABELS[sort]}`,
       onClear: () => {
-        if (!categoryId) return;
         applyFilters({
           categoryId,
           brandId,
@@ -401,9 +395,9 @@ export function ProductListPage() {
                   Thử lại
                 </Button>
               </div>
-            ) : categoryId ? (
+            ) : categories.length > 0 ? (
               <ProductFilters
-                key={categoryId}
+                key={categoryId ?? "all"}
                 values={{ categoryId, brandId, minPrice, maxPrice, sort }}
                 categories={categories}
                 onChange={applyFilters}
@@ -466,11 +460,7 @@ export function ProductListPage() {
               <p className="rounded-2xl border border-border/80 bg-card/60 px-4 py-6 text-sm text-muted-foreground">
                 Vui lòng tải lại danh mục để xem sản phẩm.
               </p>
-            ) : categoriesQuery.isSuccess && !categoryId ? (
-              <p className="rounded-2xl border border-border/80 bg-card/60 px-4 py-6 text-sm text-muted-foreground">
-                Chưa có sản phẩm để hiển thị.
-              </p>
-            ) : !hasSelectedCategory || productsQuery.isPending ? (
+            ) : categoriesQuery.isPending || productsQuery.isPending ? (
               <>
                 <span role="status" className="sr-only">
                   Đang tải sản phẩm…

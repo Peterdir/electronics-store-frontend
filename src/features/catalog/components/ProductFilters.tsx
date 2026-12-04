@@ -8,7 +8,7 @@ import type { CategoryResponse } from "../types";
 import { buildCategoryPriceRanges, parsePriceRange, type PriceRange } from "../priceFilters";
 
 export interface ProductFilterValues {
-  categoryId: ID;
+  categoryId?: ID;
   brandId?: ID;
   minPrice?: number;
   maxPrice?: number;
@@ -119,12 +119,12 @@ export function ProductFilters({ values, categories, onChange }: ProductFiltersP
         <label className="space-y-1.5">
           <span className="block text-xs font-medium text-muted-foreground">Danh mục</span>
           <select
-            value={values.categoryId}
+            value={values.categoryId ?? ""}
             onChange={(event) => {
               setPriceDraft(null);
               onChange({
                 ...values,
-                categoryId: event.target.value,
+                categoryId: event.target.value || undefined,
                 brandId: undefined,
                 minPrice: undefined,
                 maxPrice: undefined,
@@ -132,6 +132,7 @@ export function ProductFilters({ values, categories, onChange }: ProductFiltersP
             }}
             className={fieldControlClass}
           >
+            <option value="">Tất cả danh mục</option>
             {categories.map((category) => (
               <option key={category.id} value={category.id}>{category.name}</option>
             ))}

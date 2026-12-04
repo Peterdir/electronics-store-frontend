@@ -72,7 +72,7 @@ export async function getProductCompare(
   return response.data;
 }
 
-export async function getCategoryPriceBounds(categoryId: ID) {
+export async function getCategoryPriceBounds(categoryId?: ID) {
   const [lowestPage, highestPage] = await Promise.all([
     getProducts({
       categoryId,

@@ -10,7 +10,8 @@ export function useGetProducts(payload: GetProductsRequest, enabled = true) {
         queryKey: [...qk.products, payload] as const,
         queryFn: () => getProducts(payload),
         placeholderData: (previousData, previousQuery) =>
-            previousQuery?.queryKey[1].categoryId === payload.categoryId
+            previousQuery?.queryKey[1].categoryId === payload.categoryId &&
+            previousQuery?.queryKey[1].keyword === payload.keyword
                 ? keepPreviousData(previousData)
                 : undefined,
         retry: 2,
@@ -73,13 +74,6 @@ export function useGetProductCompare(ids: ID[]) {
 export function useCategoryPriceBounds(categoryId?: ID) {
   return useQuery({
     queryKey: [...qk.products, "price-bounds", categoryId],
-    queryFn: () => {
-      if (!categoryId) {
-        throw new Error("Chưa chọn danh mục");
-      }
-
-      return getCategoryPriceBounds(categoryId);
-    },
-    enabled: Boolean(categoryId),
+    queryFn: () => getCategoryPriceBounds(categoryId),
   });
 }

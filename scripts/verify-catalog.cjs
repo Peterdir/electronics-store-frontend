@@ -136,6 +136,81 @@ test("Trang danh sách dọn so sánh khi đổi danh mục qua URL hoặc mở 
   assert.deepEqual(store.getState().compareIds, []);
 });
 
+test("Tìm kiếm toàn bộ sản phẩm không tự gán danh mục; bộ lọc chỉ thu hẹp khi người dùng chọn", () => {
+  let params = new URLSearchParams("q=MacBook&page=1");
+  let request, enabled, filterProps;
+  const effects = [];
+  const load = createLoader({
+    react: { ...React, useEffect: effect => effects.push(effect) },
+    "react-router": { useSearchParams: () => [params, updater => { params = updater(params); }] },
+    "@/features/catalog/compare.store": { useCompare: () => () => {} },
+    "@/features/catalog/queries": {
+      useGetCategories: () => ({ isSuccess: true, data: [
+        { id: "10", name: "Điện thoại", status: "ACTIVE" },
+        { id: "20", name: "Laptop", status: "ACTIVE" },
+      ] }),
+      useGetBrands: () => ({ isSuccess: true, data: [{ id: "3", name: "Apple" }] }),
+      useGetProducts: (payload, ready) => { request = payload; enabled = ready; return { isPending: true }; },
+    },
+    "@/features/catalog/components/ProductFilters": { ProductFilters: props => { filterProps = props; return null; } },
+    "@/features/catalog/components/ProductGrid": { ProductGrid: () => null },
+    "@/shared/components/Pagination": { Pagination: () => null },
+    "@/components/ui/button": { Button: () => null },
+  });
+  const { ProductListPage } = load("@/features/catalog/pages/ProductListPage");
+  function render() {
+    renderToStaticMarkup(React.createElement(ProductListPage));
+    effects.splice(0).forEach(effect => effect());
+  }
+  render();
+  assert.equal(enabled, true);
+  assert.equal(request.keyword, "MacBook");
+  assert.equal(request.categoryId, undefined);
+  assert.equal(params.has("categoryId"), false);
+  filterProps.onChange({ categoryId: "20", sort: "NEWEST" });
+  render();
+  assert.equal(request.categoryId, "20");
+  assert.equal(request.keyword, "MacBook");
+  filterProps.onChange({ brandId: "3", minPrice: 1000, sort: "PRICE_ASC" });
+  render();
+  assert.equal(request.categoryId, undefined);
+  assert.equal(request.brandId, "3");
+  assert.equal(request.minPrice, 1000);
+  assert.equal(params.has("categoryId"), false);
+  params = new URLSearchParams("q=MacBook&categoryId=999&page=1");
+  render();
+  assert.equal(params.get("q"), "MacBook");
+  assert.equal(params.has("categoryId"), false);
+  params = new URLSearchParams();
+  render();
+  assert.equal(request.categoryId, undefined);
+  assert.equal(enabled, true);
+  assert.equal(params.has("categoryId"), false);
+});
+
+test("SearchBar tìm mới trên toàn bộ sản phẩm kể cả khi đang có bộ lọc danh mục", () => {
+  let submit, destination;
+  const load = createLoader({
+    "react-router": {
+      useLocation: () => ({ pathname: "/products", search: "?categoryId=10&brandId=3&minPrice=100000&sort=PRICE_ASC&page=4" }),
+      useMatch: () => ({}),
+      useNavigate: () => url => { destination = url; },
+      Link: ({ children }) => React.createElement("a", null, children),
+      NavLink: ({ children }) => React.createElement("a", null, typeof children === "function" ? children({ isActive: false }) : children),
+    },
+    "@/features/cart/useCart": { useCart: () => ({ totalItems: 0 }) },
+    "@/shared/motion": { SPRING_INDICATOR: {}, SPRING_SNAPPY: {} },
+    "@/features/auth/components/UserMenu": { UserMenu: () => null },
+    "@/features/catalog/components/SearchBar": { SearchBar: ({ onSearch }) => { submit = onSearch; return null; } },
+  });
+  const { StorefrontHeader } = load("@/app/layouts/StorefrontHeader");
+  renderToStaticMarkup(React.createElement(StorefrontHeader));
+  submit("MacBook");
+  assert.equal(destination, "/products?q=MacBook&page=1");
+  submit("");
+  assert.equal(destination, "/products?page=1");
+});
+
 test("Mở chi tiết sản phẩm khác danh mục cũng dọn so sánh sau khi tải thành công", () => {
   const effects = [];
   let categoryName = "Điện thoại";
@@ -306,13 +381,13 @@ test("Danh mục trống trả null thay vì tạo mốc giá giả bằng 0", a
   assert.equal(await load("@/features/catalog/api").getCategoryPriceBounds("123"), null);
 });
 
-test("Không tìm sản phẩm trước khi có danh mục; cache mốc giá tách theo danh mục", async () => {
+test("Truy vấn có thể tạm dừng; cache mốc giá tách toàn bộ sản phẩm và từng danh mục", async () => {
   let calls = 0;
   const load = createLoader({
     "@tanstack/react-query": { ...require("@tanstack/react-query"), useQuery: (options) => options },
     "@/shared/api/client": { api: { get: async (_url, { params }) => {
       calls++;
-      return backendPage([{ basePrice: Number(params.categoryId) * 1000 }]);
+      return backendPage([{ basePrice: Number(params.categoryId ?? 1) * 1000 }]);
     } } },
   });
   const queries = load("@/features/catalog/queries");
@@ -322,10 +397,12 @@ test("Không tìm sản phẩm trước khi có danh mục; cache mốc giá tá
   try {
     await new Promise((resolve) => setTimeout(resolve, 10));
     assert.equal(calls, 0);
-    assert.equal(queries.useCategoryPriceBounds().enabled, false);
+    const all = queries.useCategoryPriceBounds();
     const first = queries.useCategoryPriceBounds("123");
     const second = queries.useCategoryPriceBounds("456");
     assert.notDeepEqual(first.queryKey, second.queryKey);
+    assert.notDeepEqual(first.queryKey, all.queryKey);
+    assert.deepEqual(await client.fetchQuery(all), { minPrice: 1000, maxPrice: 1000 });
     assert.deepEqual(await client.fetchQuery(first), { minPrice: 123000, maxPrice: 123000 });
     assert.deepEqual(await client.fetchQuery(second), { minPrice: 456000, maxPrice: 456000 });
     assert.deepEqual(client.getQueryData(first.queryKey), { minPrice: 123000, maxPrice: 123000 });
@@ -384,7 +461,8 @@ test("Bộ lọc hiện giá mặc định/giá URL bằng đồng và không c�
   assert.match(html, /value="99\.500"/);
   assert.match(html, /value="950\.000"/);
   assert.match(html, /type="checkbox"/);
-  assert.doesNotMatch(html, /Áp dụng|Tất cả danh mục|\.000 ₫/);
+  assert.doesNotMatch(html, /Áp dụng|\.000 ₫/);
+  assert.match(html, /Tất cả danh mục/);
   const restored = renderToStaticMarkup(React.createElement(ProductFilters, {
     ...props, values: { ...props.values, minPrice: 123500, maxPrice: 800000 },
   }));

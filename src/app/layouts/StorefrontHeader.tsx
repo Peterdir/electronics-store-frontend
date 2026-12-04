@@ -47,7 +47,7 @@ export function StorefrontHeader() {
         : String(cart.totalItems)
 
     function searchProducts(nextKeyword: string) {
-        const params = new URLSearchParams(isProductList ? search : "")
+        const params = new URLSearchParams()
         if (nextKeyword) params.set("q", nextKeyword)
         else params.delete("q")
         params.set("page", "1")
