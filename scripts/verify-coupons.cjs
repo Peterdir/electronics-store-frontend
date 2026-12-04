@@ -1,0 +1,109 @@
+/* Customer coupon API, account isolation, eligibility and checkout selection. */
+const assert = require('node:assert/strict');
+const { test } = require('node:test');
+const fs = require('node:fs');
+const path = require('node:path');
+const ts = require('typescript');
+const React = require('react');
+const { renderToStaticMarkup } = require('react-dom/server');
+const root = path.resolve(__dirname, '..', 'src');
+function loader(mocks = {}) {
+  const cache = new Map();
+  function load(name, parent = path.join(root, 'index.ts')) {
+    const resolved = name.startsWith('@/') ? path.join(root, name.slice(2)) : name.startsWith('.') ? path.resolve(path.dirname(parent), name) : null;
+    const alias = resolved ? '@/' + path.relative(root, resolved).split(path.sep).join('/') : name;
+    if (Object.hasOwn(mocks, alias)) return mocks[alias];
+    if (!resolved) return require(name);
+    const filename = [resolved + '.ts', resolved + '.tsx', resolved].find(fs.existsSync);
+    if (cache.has(filename)) return cache.get(filename).exports;
+    const module = { exports: {} }; cache.set(filename, module);
+    const output = ts.transpileModule(fs.readFileSync(filename, 'utf8'), {
+      compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2023, jsx: ts.JsxEmit.ReactJSX },
+    }).outputText;
+    new Function('require', 'module', 'exports', output)(name => load(name, filename), module, module.exports);
+    return module.exports;
+  }
+  return load;
+}
+const coupon = { id: '1850000000000009001', code: 'SAVE10', discountType: 'PERCENTAGE', discountValue: 10,
+  minOrderValue: 200000, startDate: '2020-01-01T00:00:00Z', endDate: '2099-01-01T00:00:00Z',
+  available: true, remainingUses: 5, collectedAt: '2026-01-01T00:00:00Z' };
+
+test('Eligibility respects minimum, availability and start/end dates including boundaries', () => {
+  const { canUseCoupon } = loader()('@/features/coupons/types');
+  assert.equal(canUseCoupon(coupon, 200000), true);
+  assert.equal(canUseCoupon(coupon, 199999), false);
+  assert.equal(canUseCoupon({ ...coupon, available: false }, 300000), false);
+  assert.equal(canUseCoupon(coupon, 300000, Date.parse(coupon.startDate) - 1), false);
+  assert.equal(canUseCoupon(coupon, 300000, Date.parse(coupon.endDate) + 1), false);
+  assert.equal(canUseCoupon(coupon, 300000, Date.parse(coupon.endDate)), true);
+});
+
+test('API separates public offers from authenticated collection, preserves Long IDs and rejects invalid input', async () => {
+  const calls = [];
+  const api = loader({ '@/shared/api/client': { api: {
+    get: async (...args) => { calls.push(['get', ...args]); return { data: [coupon] }; },
+    post: async (...args) => { calls.push(['post', ...args]); return { data: coupon }; },
+  } } })('@/features/coupons/api');
+  await api.getAvailableCoupons();
+  await api.getCollectedCoupons('token');
+  assert.equal((await api.collectCoupon(coupon.id, 'token')).id, coupon.id);
+  assert.deepEqual(calls.map(call => call.slice(0, 2)), [
+    ['get', '/api/coupon-offers'], ['get', '/api/coupons/mine'], ['post', `/api/coupons/${coupon.id}/collect`],
+  ]);
+  assert.equal(calls[0][2].headers['X-Skip-Auth'], '1');
+  assert.deepEqual(calls[1][2].meta, { authToken: 'token', noPublicRetry: true });
+  assert.deepEqual(calls[2][3].meta, { authToken: 'token', noPublicRetry: true });
+  await assert.rejects(api.collectCoupon('0', 'token'));
+  await assert.rejects(api.collectCoupon('9223372036854775808', 'token'));
+  assert.equal(calls.length, 3);
+});
+
+test('Personal cache keys isolate sessions; collection refuses changed sessions and ignores late responses', async () => {
+  const state = { user: { id: '7' }, token: 'one' };
+  const useSession = Object.assign(select => select(state), { getState: () => state });
+  const invalidations = [];
+  let requests = 0, release;
+  const hooks = loader({
+    '@/shared/auth/session.store': { useSession },
+    '@/shared/auth/jwt': { isExpired: () => false },
+    '@/features/coupons/api': {
+      getCollectedCoupons: async () => [coupon],
+      collectCoupon: async () => { requests++; return new Promise(resolve => { release = resolve; }); },
+    },
+    '@tanstack/react-query': { useQuery: options => options, useMutation: options => options,
+      useQueryClient: () => ({ invalidateQueries: async options => invalidations.push(options) }) },
+  })('@/features/coupons/queries');
+  const first = hooks.useCollectedCoupons();
+  state.user = { id: '8' }; state.token = 'two';
+  assert.notDeepEqual(first.queryKey, hooks.useCollectedCoupons().queryKey);
+  await assert.rejects(first.queryFn({}), /đăng nhập/);
+  const action = hooks.useCollectCoupon();
+  await assert.rejects(action.mutationFn({ id: coupon.id, userId: '7', token: 'one' }));
+  assert.equal(requests, 0);
+  const variables = { id: coupon.id, userId: '8', token: 'two' };
+  const pending = action.mutationFn(variables);
+  state.user = { id: '9' }; state.token = 'three'; release(coupon);
+  await assert.rejects(pending, /thay đổi/);
+  await action.onSuccess(coupon, variables);
+  assert.deepEqual(invalidations, []);
+});
+
+test('Checkout offers saved codes and disables ineligible codes; guests see the offers link', () => {
+  let user = { id: '7' };
+  const load = loader({
+    '@/shared/auth/session.store': { useSession: select => select({ user }) },
+    '@/features/coupons/queries': { useCollectedCoupons: () => ({ isSuccess: true, data: [coupon, { ...coupon, id: '2', code: 'EXPIRED', available: false }] }) },
+    'react-router': { Link: ({ to, children }) => React.createElement('a', { href: to }, children) },
+  });
+  const { CollectedCouponPicker } = load('@/features/coupons/components/CollectedCouponPicker');
+  let html = renderToStaticMarkup(React.createElement(CollectedCouponPicker, { subtotal: 200000, value: 'SAVE10', onChange() {} }));
+  assert.match(html, /value="SAVE10" selected=""/);
+  assert.match(html, /value="EXPIRED" disabled=""/);
+  html = renderToStaticMarkup(React.createElement(CollectedCouponPicker, { subtotal: 100000, value: '', onChange() {} }));
+  assert.match(html, /value="SAVE10" disabled=""/);
+  user = null;
+  html = renderToStaticMarkup(React.createElement(CollectedCouponPicker, { subtotal: 200000, value: '', onChange() {} }));
+  assert.match(html, /Khám phá mã giảm giá/);
+  assert.doesNotMatch(html, /<select/);
+});

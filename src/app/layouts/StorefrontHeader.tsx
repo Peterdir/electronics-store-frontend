@@ -1,4 +1,4 @@
-import { ArrowRightLeft, Cpu, Grid2X2, House, Package, ShoppingCart } from "lucide-react"
+import { ArrowRightLeft, Cpu, Grid2X2, House, Package, ShoppingCart, TicketPercent } from "lucide-react"
 import * as m from "motion/react-m"
 import { useSyncExternalStore } from "react"
 import { Link, NavLink, useLocation, useMatch, useNavigate } from "react-router"
@@ -10,6 +10,7 @@ import { SPRING_INDICATOR, SPRING_SNAPPY } from "@/shared/motion"
 const navigation = [
     { to: "/", label: "Trang chủ", icon: House, end: true },
     { to: "/products", label: "Sản phẩm", icon: Grid2X2, end: false },
+    { to: "/coupons", label: "Ưu đãi", icon: TicketPercent, end: false },
     { to: "/compare", label: "So sánh", icon: ArrowRightLeft, end: false },
 ]
 
@@ -119,7 +120,7 @@ export function StorefrontHeader() {
                     aria-label="Điều hướng chính"
                     className="col-span-2 row-start-3 -mx-4 flex items-center justify-between gap-4 border-t border-border/50 px-4 sm:-mx-6 sm:px-6 lg:col-span-1 lg:col-start-2 lg:row-start-1 lg:mx-0 lg:border-t-0 lg:px-0"
                 >
-                    <div className="flex min-w-0 items-center gap-4 sm:gap-6 lg:gap-5">
+                    <div className="flex min-w-0 items-center gap-3 overflow-x-auto sm:gap-6 lg:gap-4">
                         {navigation.map(({ to, label, icon: Icon, end }) => (
                             <NavLink
                                 key={to}

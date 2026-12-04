@@ -38,6 +38,7 @@ import {
   ShippingMethodSelector,
 } from "./CheckoutOptions";
 import { OrderSummaryPanel } from "./OrderSummaryPanel";
+import { CollectedCouponPicker } from "@/features/coupons/components/CollectedCouponPicker";
 
 interface Props {
   userId: ID | null;
@@ -572,8 +573,9 @@ export function CheckoutContent({
                 />
               </div>
 
-              <div className="border-t border-border/60 pt-5">
+              <div className="space-y-4 border-t border-border/60 pt-5">
                 <CouponInput value={couponCode} onChange={setCouponCode} />
+                <CollectedCouponPicker subtotal={subtotal} value={couponCode} onChange={setCouponCode} />
               </div>
             </section>
           </fieldset>

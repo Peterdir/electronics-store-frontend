@@ -8,6 +8,7 @@
     "build": "tsc -b && vite build",
     "typecheck": "tsc -b",
     "verify:checkout": "node --test scripts/verify-checkout.cjs",
+    "verify:coupons": "node --test scripts/verify-coupons.cjs",
     "verify:catalog": "node --test scripts/verify-catalog.cjs",
     "verify:profile": "node --test scripts/verify-profile.cjs",
     "verify:reviews": "node --test scripts/verify-reviews.cjs",

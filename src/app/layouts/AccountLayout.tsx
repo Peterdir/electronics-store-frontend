@@ -4,6 +4,7 @@ import {
   MapPin,
   Package,
   Star,
+  TicketPercent,
   User,
 } from "lucide-react";
 import * as m from "motion/react-m";
@@ -12,6 +13,7 @@ import { useSession } from "@/shared/auth/session.store";
 import { SPRING_SNAPPY } from "@/shared/motion/presets";
 
 const accountLinks = [
+  { to: "/account/coupons", label: "Mã giảm giá của tôi", icon: TicketPercent },
   {
     to: "/account/profile",
     label: "Hồ sơ",

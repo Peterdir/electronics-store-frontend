@@ -43,6 +43,8 @@ export function getLoginDestination(
                 url.pathname === "/account/orders" ||
                 url.pathname === "/account/reviews" ||
                 url.pathname === "/account/wishlist" ||
+                url.pathname === "/account/coupons" ||
+                url.pathname === "/coupons" ||
                 url.pathname === "/account/returns/new" ||
                 url.pathname === "/products" ||
                 isPositiveLongId(productDetailMatch?.[1]) ||
