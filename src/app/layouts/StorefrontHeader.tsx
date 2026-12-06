@@ -12,6 +12,7 @@ const navigation = [
     { to: "/products", label: "Sản phẩm", icon: Grid2X2, end: false },
     { to: "/coupons", label: "Ưu đãi", icon: TicketPercent, end: false },
     { to: "/compare", label: "So sánh", icon: ArrowRightLeft, end: false },
+    { to: "/track-order", label: "Tra cứu đơn", icon: Package, end: false },
 ]
 
 function subscribeScroll(callback: () => void) {

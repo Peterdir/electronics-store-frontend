@@ -302,6 +302,12 @@ export function CheckoutSuccessPage() {
         )}
 
         <div className="flex flex-wrap items-center justify-center gap-3 pt-1">
+          {!userId && (
+            <div className="w-full space-y-2 text-center text-sm">
+              <p className="text-muted-foreground">Liên kết theo dõi và cập nhật đơn hàng sẽ được gửi đến email bạn đã cung cấp.</p>
+              <Link className="font-semibold text-primary hover:underline" to={`/track-order?orderId=${order.orderId}`}>Tra cứu đơn qua email</Link>
+            </div>
+          )}
           {userId && isPositiveLongId(order.orderId) && (
             <Link
               className="btn-sheen group inline-flex min-h-11 items-center justify-center gap-2 rounded-xl bg-primary px-5 text-sm font-semibold text-primary-foreground shadow-[inset_0_1px_0_rgb(255_255_255_/_0.35),0_8px_20px_-8px_color-mix(in_oklab,var(--primary)_60%,transparent)] transition-all duration-200 hover:bg-primary/90 focus-visible:outline-2 focus-visible:outline-ring"

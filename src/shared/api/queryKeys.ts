@@ -7,6 +7,7 @@ export const qk = {
     cart: ["cart"] as const,
     addresses: ["addresses"] as const,
     orders: ["orders"] as const,
+    guestOrders: ["guestOrders"] as const,
     reviews: ["reviews"] as const,
     wishlist: ["wishlist"] as const,
     returns: ["returns"] as const,

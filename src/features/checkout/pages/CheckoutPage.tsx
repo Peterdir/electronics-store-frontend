@@ -3,10 +3,10 @@ import {
   ArrowLeft,
   CheckCircle2,
   ShieldCheck,
-  ShoppingBag,
   Zap,
 } from "lucide-react";
 import { Link, useLocation } from "react-router";
+import { useState } from "react";
 import { useCartMerge } from "@/features/cart/cartMerge.store";
 import { useCartWriteState } from "@/features/cart/cartWrite";
 import { useGuestCart } from "@/features/cart/guestCart.store";
@@ -190,7 +190,31 @@ function UserCartValidation({
   );
 }
 
+function GuestCartCheckoutEntry() {
+  const [items] = useState(() => useGuestCart.getState().items);
+  const totalItems = items.reduce((sum, item) => sum + item.quantity, 0);
+  const subtotal = items.reduce((sum, item) => sum + item.snapshot.price * item.quantity, 0);
+  if (!totalItems || items.some((item) => item.quantity > item.snapshot.stock)) {
+    return <CheckoutMessage message="Giỏ hàng chưa sẵn sàng để thanh toán." to="/cart" linkText="Quay lại giỏ hàng" />;
+  }
+  return (
+    <CheckoutContent
+      userId={null}
+      source={{ kind: "guestCart", items: items.map((item) => ({ productVariantId: item.variantId, quantity: item.quantity })) }}
+      subtotal={subtotal}
+    >
+      <p className="text-sm">Giỏ hàng có {totalItems} sản phẩm · Tạm tính <strong>{formatVND(subtotal)}</strong></p>
+      <p className="text-xs text-muted-foreground">Giá và tồn kho sẽ được xác nhận khi đặt hàng.</p>
+      <Link to="/cart" className="text-sm text-primary hover:underline">Quay lại giỏ hàng</Link>
+    </CheckoutContent>
+  );
+}
+
 function CartCheckoutEntry({ userId }: { userId: string | null }) {
+  return userId === null ? <GuestCartCheckoutEntry /> : <AccountCartCheckoutEntry userId={userId} />;
+}
+
+function AccountCartCheckoutEntry({ userId }: { userId: string }) {
   const cart = useCart();
   const attempts = useCartMerge((state) => state.attempts);
   const guestItems = useGuestCart((state) => state.items);
@@ -227,74 +251,10 @@ function CartCheckoutEntry({ userId }: { userId: string | null }) {
     );
   }
 
-  const hasIssues =
-    cart.mode === "guest"
-      ? cart.items.some(
-          (item) =>
-            item.snapshot.stock === 0 || item.quantity > item.snapshot.stock,
-        )
-      : cart.items.some(
-          (item) => item.isOutOfStock || !item.hasSufficientStock,
-        );
-
-  if (
-    cart.isMerging ||
-    cart.totalItems === 0 ||
-    (cart.mode === "guest" && hasIssues)
-  ) {
-    return (
-      <CheckoutMessage
-        message="Giỏ hàng chưa sẵn sàng để thanh toán."
-        to="/cart"
-        linkText="Quay lại giỏ hàng"
-      />
-    );
+  if (cart.isMerging || cart.totalItems === 0) {
+    return <CheckoutMessage message="Giỏ hàng chưa sẵn sàng để thanh toán." to="/cart" linkText="Quay lại giỏ hàng" />;
   }
-
-  if (userId !== null) {
-    return (
-      <UserCartValidation
-        userId={userId}
-        totalItems={cart.totalItems}
-        totalPrice={cart.totalPrice}
-      />
-    );
-  }
-
-  return (
-    <CheckoutContent
-      userId={null}
-      source={{
-        kind: "guestCart",
-        items: guestItems.map((item) => ({
-          productVariantId: item.variantId,
-          quantity: item.quantity,
-        })),
-      }}
-      subtotal={cart.totalPrice}
-    >
-      <p className="inline-flex items-center gap-1.5 text-xs font-semibold text-primary">
-        <ShoppingBag aria-hidden="true" className="size-3.5" />
-        <span>Giỏ guest có {cart.totalItems} sản phẩm.</span>
-      </p>
-      <p className="text-sm font-medium text-foreground">
-        Tạm tính{" "}
-        <span className="font-bold text-primary">
-          {formatVND(cart.totalPrice)}
-        </span>
-      </p>
-      <p className="text-xs text-muted-foreground">
-        Giá và tồn kho sẽ được xác nhận khi đặt hàng.
-      </p>
-      <Link
-        to="/cart"
-        className="inline-flex items-center gap-1 text-xs font-medium text-primary hover:underline"
-      >
-        <ArrowLeft aria-hidden="true" className="size-3" />
-        Quay lại giỏ hàng
-      </Link>
-    </CheckoutContent>
-  );
+  return <UserCartValidation userId={userId} totalItems={cart.totalItems} totalPrice={cart.totalPrice} />;
 }
 
 function BuyNowCheckoutEntry({

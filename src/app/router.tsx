@@ -23,6 +23,7 @@ import { ComparePage } from "@/features/catalog/pages/ComparePage";
 import { CartPage } from "@/features/cart/pages/CartPage";
 import { CheckoutPage } from "@/features/checkout/pages/CheckoutPage";
 import { CheckoutSuccessPage } from "@/features/checkout/pages/CheckoutSuccessPage";
+import { GuestOrderPage } from "@/features/guest-orders/pages/GuestOrderPage";
 import { AddressesPage } from "@/features/address/pages/AddressesPage";
 import { PaymentResultPage } from "@/features/payment/pages/PaymentResultPage";
 import { AccountLayout } from "./layouts/AccountLayout";
@@ -96,6 +97,8 @@ const routes: RouteObject[] = [
                 path: "checkout",
                 Component: CheckoutPage,
             },
+            { path: "track-order", Component: GuestOrderPage },
+            { path: "track-order/:orderId", Component: GuestOrderPage },
             {
                 path: "checkout/success/:orderId",
                 Component: CheckoutSuccessPage,

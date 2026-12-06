@@ -138,6 +138,12 @@ export function PaymentResultView({
 
         {kind !== "pending" && (
           <div className="flex flex-wrap items-center justify-center gap-3 pt-2">
+            {!canViewHistory && (
+              <Link className="inline-flex min-h-10 items-center rounded-xl border border-border px-4 text-xs font-medium text-primary"
+                to={orderId ? `/track-order?orderId=${encodeURIComponent(orderId)}` : "/track-order"}>
+                Tra cứu đơn qua email
+              </Link>
+            )}
             {canViewHistory && viewableOrderId && (
               <Link
                 className="btn-sheen group inline-flex min-h-10 items-center justify-center gap-1.5 rounded-xl bg-primary px-4 text-xs font-semibold text-primary-foreground shadow-[inset_0_1px_0_rgb(255_255_255_/_0.35)] transition-all duration-200 hover:bg-primary/90 focus-visible:outline-2 focus-visible:outline-ring"

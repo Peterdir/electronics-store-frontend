@@ -94,7 +94,7 @@ function fixture({ useQuery = (options) => options, renderCurrentStore = false }
     state.user = { id: "user-1" };
     return { userId: state.user.id, token: state.token };
   }
-  return { load, state, login, sessionStorage, queryClient, invalidations };
+  return { load, state, login, sessionStorage, queryClient, invalidations, mocks };
 }
 
 const item = { productVariantId: "987654321012345678", quantity: 2 };
@@ -124,10 +124,12 @@ test("Payload: bốn luồng COD, ID string, đúng địa chỉ và bỏ trư�
     assert.equal(Object.hasOwn(payload, "totalPrice"), false);
     assert.equal(Object.hasOwn(payload, "recipientName"), index !== 1 && index !== 3);
   });
-  const minimal = build({ ...input(sources[0]), couponCode: " ", contactEmail: " " });
+  const minimal = build({ ...input(sources[1], address), couponCode: " ", contactEmail: " " });
   assert.equal(Object.hasOwn(minimal, "couponCode"), false);
   assert.equal(Object.hasOwn(minimal, "contactEmail"), false);
   assert.equal(minimal.recipientName, "Nguyễn Văn A");
+  assert.throws(() => build({ ...input(sources[0]), contactEmail: " " }), /email/);
+  assert.throws(() => build({ ...input(sources[2]), isGuest: true, contactEmail: "" }), /email/);
   assert.throws(() => build(input({ kind: "guestCart", items: [] })));
   assert.throws(() => build({ ...input(sources[0]), paymentMethod: "INVALID" }));
   assert.throws(() => build({ ...input(sources[0]), contactEmail: "invalid" }));
@@ -737,5 +739,66 @@ test("VNPay: observer mount lại/focus/reconnect không gọi lặp kể cả s
       focusManager.setFocused(undefined);
       onlineManager.setOnline(true);
     }
+  }
+});
+
+
+test("Guest cart checkout stays mounted after successful COD/VNPAY consumes all items", async () => {
+  const React = require("react");
+  const { installDom } = require("./helpers/react-dom-fixture.cjs");
+  const dom = installDom();
+  const { createRoot } = require("react-dom/client");
+  const actualQuery = require("@tanstack/react-query");
+  try {
+    for (const paymentMethod of ["COD", "VNPAY"]) {
+      const f = fixture();
+      const client = new QueryClient({ defaultOptions: { mutations: { gcTime: Infinity } } });
+      const { useGuestCart } = f.load("@/features/cart/guestCart.store");
+      useGuestCart.getState().add(guestItem(item.productVariantId, 2));
+      Object.assign(f.mocks["@tanstack/react-query"], { useMutation: actualQuery.useMutation });
+      f.mocks["@/features/cart/queries"] = {};
+      f.mocks["@/features/cart/useCart"] = { useCart() {
+        const items = useGuestCart(state => state.items);
+        return { mode: "guest", items, totalItems: items.reduce((sum, x) => sum + x.quantity, 0), totalPrice: 100, isMerging: false };
+      } };
+      let resolveDone;
+      let rejectDone;
+      const done = new Promise((resolve, reject) => { resolveDone = resolve; rejectDone = reject; });
+      let mountedAtCompletion = false;
+      f.mocks["@/features/checkout/components/CheckoutContent"] = { CheckoutContent({ source }) {
+        const mounted = React.useRef(false);
+        const mutation = f.load("@/features/checkout/queries").usePlaceOrder();
+        React.useEffect(() => {
+          mounted.current = true;
+          const timer = setTimeout(async () => {
+            try {
+              const payload = f.load("@/features/checkout/buildCheckoutRequest").buildCheckoutRequest({ ...input(source), paymentMethod });
+              await mutation.mutateAsync({ payload, source, session: { userId: null, token: null } });
+              mountedAtCompletion = mounted.current;
+              resolveDone();
+            } catch (error) { rejectDone(error); }
+          }, 0);
+          return () => { mounted.current = false; clearTimeout(timer); };
+        }, []);
+        return createElement("div", null, "Checkout form");
+      } };
+      f.load("@/shared/api/client").api.defaults.adapter = async config => ({
+        data: { ...order(), paymentMethod }, status: 200, headers: {}, config,
+      });
+      const { CheckoutPage } = f.load("@/features/checkout/pages/CheckoutPage");
+      const root = createRoot(dom.document.createElement("div"));
+      let timeout;
+      try {
+        root.render(createElement(actualQuery.QueryClientProvider, { client },
+          createElement(MemoryRouter, { initialEntries: [{ pathname: "/checkout", search: "?source=cart", state: { startedUserId: null } }] }, createElement(CheckoutPage))));
+        await Promise.race([done, new Promise((_, reject) => { timeout = setTimeout(() => reject(new Error("Checkout lifecycle timed out")), 5000); })]);
+        assert.equal(useGuestCart.getState().items.length, 0);
+        assert.equal(mountedAtCompletion, true, paymentMethod + " must still be able to navigate after mutation resolves");
+      } finally { clearTimeout(timeout); root.unmount(); client.clear(); }
+    }
+  } finally {
+    await new Promise(resolve => setImmediate(resolve));
+    await new Promise(resolve => setImmediate(resolve));
+    dom.restore();
   }
 });

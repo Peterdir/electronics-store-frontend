@@ -12,6 +12,7 @@ const exploreLinks = [
 const accountLinks = [
   { to: "/account/profile", label: "Hồ sơ tài khoản" },
   { to: "/account/orders", label: "Đơn hàng của tôi" },
+  { to: "/track-order", label: "Tra cứu đơn qua email" },
   { to: "/account/wishlist", label: "Sản phẩm yêu thích" },
   { to: "/account/addresses", label: "Sổ địa chỉ" },
 ];

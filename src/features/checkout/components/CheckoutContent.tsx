@@ -95,7 +95,7 @@ export function CheckoutContent({
   const shippingFee = shippingOptions[shippingMethod].fee;
 
   const emailResult = contactEmailSchema.safeParse(
-    contactEmail.trim() || undefined,
+    contactEmail.trim() || (userId === null ? "" : undefined),
   );
 
   const emailError =
@@ -158,6 +158,7 @@ export function CheckoutContent({
         paymentMethod,
         couponCode,
         contactEmail: emailResult.data ?? "",
+        isGuest: userId === null,
       });
       const result = await placeOrder.mutateAsync({
         payload,
@@ -299,7 +300,7 @@ export function CheckoutContent({
                 >
                   Email nhận thông tin đơn hàng
                   <span className="ml-1 font-normal text-muted-foreground">
-                    (không bắt buộc)
+                    {userId === null ? "(bắt buộc)" : "(không bắt buộc)"}
                   </span>
                 </label>
 
@@ -307,6 +308,7 @@ export function CheckoutContent({
                   id={emailId}
                   name="contactEmail"
                   type="email"
+                  required={userId === null}
                   autoComplete="email"
                   placeholder="ban@example.com"
                   value={contactEmail}
@@ -326,7 +328,7 @@ export function CheckoutContent({
                   className="text-xs leading-5 text-muted-foreground"
                 >
                   {userId === null
-                    ? "Bạn có thể cung cấp email để nhận thông tin đơn hàng."
+                    ? "Chúng tôi gửi xác nhận và liên kết theo dõi đơn hàng đến email này. Bạn không cần tạo tài khoản."
                     : "Để trống để sử dụng email của tài khoản."}
                 </p>
 

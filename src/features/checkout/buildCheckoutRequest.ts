@@ -10,6 +10,7 @@ interface Input {
   paymentMethod: PaymentMethod;
   couponCode: string;
   contactEmail: string;
+  isGuest?: boolean;
 }
 
 export function buildCheckoutRequest(input: Input): CheckoutRequest {
@@ -50,6 +51,9 @@ export function buildCheckoutRequest(input: Input): CheckoutRequest {
 
   const couponCode = input.couponCode.trim();
   const contactEmail = input.contactEmail.trim();
+  if ((input.isGuest || input.source.kind === "guestCart") && !contactEmail) {
+    throw new Error("Vui lòng nhập email để nhận và theo dõi đơn hàng.");
+  }
   if (contactEmail && !z.string().max(254).email().safeParse(contactEmail).success) {
     throw new Error("Email nhận thông tin đơn hàng không hợp lệ.");
   }
