@@ -40,14 +40,25 @@ function isRecord(value: unknown): value is Record<string, unknown> {
 export async function normalizeError(err: unknown): Promise<ApiError> {
 
     if (!axios.isAxiosError(err)) {
-        return new ApiError(0, "Unexpected error");
+        return new ApiError(0, "Đã có lỗi xảy ra. Vui lòng thử lại sau.");
     }
 
     if (!err.response) {
-        return new ApiError(0, "Không thể kết nối máy chủ");
+        const timedOut = err.code === "ECONNABORTED" || err.code === "ETIMEDOUT";
+        return new ApiError(0, timedOut
+            ? "Máy chủ phản hồi quá lâu. Vui lòng thử lại sau."
+            : "Không thể kết nối đến cửa hàng. Vui lòng kiểm tra kết nối mạng và thử lại.");
     }
 
     const { status } = err.response;
+
+    // Proxy responses can contain technical text or HTML instead of API messages.
+    if (status === 502 || status === 503) {
+        return new ApiError(status, "Cửa hàng đang tạm thời gián đoạn. Vui lòng thử lại sau ít phút.");
+    }
+    if (status === 408 || status === 504) {
+        return new ApiError(status, "Máy chủ phản hồi quá lâu. Vui lòng thử lại sau.");
+    }
 
     let data: unknown = err.response.data;
 
@@ -73,7 +84,7 @@ export async function normalizeError(err: unknown): Promise<ApiError> {
 
     return new ApiError(
         status,
-        body?.message || responseMessage || fallbackMessages[status] || "Request failed",
+        body?.message || responseMessage || fallbackMessages[status] || "Không thể thực hiện yêu cầu. Vui lòng thử lại sau.",
         body?.error,
         body?.validationErrors,
     );
