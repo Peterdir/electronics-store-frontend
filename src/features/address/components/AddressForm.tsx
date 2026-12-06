@@ -32,7 +32,7 @@ interface AddressFormProps {
   onValuesEdited?: () => void;
 }
 
-const fields = [
+const recipientFields = [
   {
     name: "fullName",
     label: "Họ và tên",
@@ -49,6 +49,9 @@ const fields = [
     placeholder: "0912345678",
     icon: Phone,
   },
+] as const;
+
+const detailFields = [
   {
     name: "district",
     label: "Khu vực/quận/huyện",
@@ -92,6 +95,56 @@ export function AddressForm({
 
   const busy = isSubmitting || formSubmitting;
 
+  function renderField({
+    name,
+    label,
+    type,
+    autoComplete,
+    placeholder,
+    icon: Icon,
+  }: (typeof recipientFields)[number] | (typeof detailFields)[number]) {
+    const id = `${idPrefix}-${name}`;
+    const error = errors[name];
+
+    return (
+      <div key={name} className="space-y-1.5">
+        <label
+          htmlFor={id}
+          className="block text-sm font-medium text-foreground"
+        >
+          {label}
+        </label>
+
+        <div className="relative">
+          <Icon
+            aria-hidden="true"
+            className="pointer-events-none absolute left-3.5 top-1/2 size-4 -translate-y-1/2 text-muted-foreground"
+          />
+          <input
+            {...register(name)}
+            id={id}
+            type={type}
+            autoComplete={autoComplete}
+            placeholder={placeholder}
+            aria-invalid={Boolean(error)}
+            aria-describedby={error ? `${id}-error` : undefined}
+            className="form-control pl-10"
+          />
+        </div>
+
+        {error && (
+          <p
+            id={`${id}-error`}
+            role="alert"
+            className="text-xs font-medium text-destructive"
+          >
+            {error.message}
+          </p>
+        )}
+      </div>
+    );
+  }
+
   return (
     <form
       noValidate
@@ -101,58 +154,25 @@ export function AddressForm({
     >
       <fieldset disabled={busy} className="space-y-4">
         <div className="grid gap-4 sm:grid-cols-2">
-          {fields.map(
-            ({ name, label, type, autoComplete, placeholder, icon: Icon }) => {
-              const id = `${idPrefix}-${name}`;
-              const error = errors[name];
+          {recipientFields.map(renderField)}
+        </div>
 
-              return (
-                <div key={name} className="space-y-1.5">
-                  <label
-                    htmlFor={id}
-                    className="block text-sm font-medium text-foreground"
-                  >
-                    {label}
-                  </label>
+        <div className="space-y-4 border-t border-border/60 pt-4">
+          <p className="text-xs leading-5 text-muted-foreground">
+            Chọn tỉnh/thành phố và xã/phường trước, sau đó nhập địa chỉ chi tiết.
+          </p>
 
-                  <div className="relative">
-                    <Icon
-                      aria-hidden="true"
-                      className="pointer-events-none absolute left-3.5 top-1/2 size-4 -translate-y-1/2 text-muted-foreground"
-                    />
-                    <input
-                      {...register(name)}
-                      id={id}
-                      type={type}
-                      autoComplete={autoComplete}
-                      placeholder={placeholder}
-                      aria-invalid={Boolean(error)}
-                      aria-describedby={error ? `${id}-error` : undefined}
-                      className="form-control pl-10"
-                    />
-                  </div>
+          <div className="grid gap-4 sm:grid-cols-2">
+            <AddressGeographyFields
+              idPrefix={idPrefix}
+              control={control}
+              register={register}
+              setValue={setValue}
+              errors={errors}
+            />
 
-                  {error && (
-                    <p
-                      id={`${id}-error`}
-                      role="alert"
-                      className="text-xs font-medium text-destructive"
-                    >
-                      {error.message}
-                    </p>
-                  )}
-                </div>
-              );
-            },
-          )}
-
-          <AddressGeographyFields
-            idPrefix={idPrefix}
-            control={control}
-            register={register}
-            setValue={setValue}
-            errors={errors}
-          />
+            {detailFields.map(renderField)}
+          </div>
         </div>
 
         {showDefault && (
