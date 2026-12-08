@@ -8,7 +8,7 @@ import { useSession } from "@/shared/auth/session.store";
 import { isPositiveLongId } from "@/shared/types/common";
 import type { OrderStatus, Role } from "@/shared/types/enums";
 import { cancelAdminOrder, getAdminOrderDetail, getAdminOrders, updateAdminOrderStatus } from "./api";
-import { canCancelAdminOrder, canUpdateFulfillmentStatus } from "./orderActions";
+import { canCancelAdminOrder, canUpdateFulfillmentStatus, getDeliveryPaymentError } from "./orderActions";
 import {
   cancelAdminOrderSchema, updateOrderStatusSchema,
   type CancelAdminOrderValues, type UpdateOrderStatusValues,
@@ -167,9 +167,28 @@ export function useUpdateAdminOrderStatus(orderId: string) {
       if (latest.orderStatus !== session.expectedStatus) {
         throw new ApiError(409, "Trạng thái đơn đã thay đổi. Hãy đóng hộp thoại và chọn lại từ dữ liệu mới.");
       }
-      const detail = await updateAdminOrderStatus(orderId, payload, session.token);
+      if (payload.newStatus === "DELIVERED") {
+        const paymentError = getDeliveryPaymentError(latest);
+        if (paymentError) throw new ApiError(400, paymentError, "INVALID_DELIVERY_PAYMENT");
+      }
+      let detail = await updateAdminOrderStatus(orderId, payload, session.token);
       assertActionSession(session);
       if (detail.id !== orderId) throw new ApiError(0, "Máy chủ trả về sai mã đơn hàng. Hãy tải lại dữ liệu.");
+      if (payload.newStatus === "DELIVERED" && (detail.orderStatus !== "DELIVERED" || detail.paymentStatus !== "PAID")) {
+        // Đọc lại dữ liệu đã lưu trước khi kết luận từ response cập nhật.
+        detail = await reloadDetail(session);
+        assertActionSession(session);
+        if (detail.orderStatus === "DELIVERED" && detail.paymentStatus !== "PAID") {
+          throw new ApiError(
+            0,
+            "Đơn đã chuyển sang “Đã giao” nhưng thanh toán chưa được ghi nhận. Vui lòng kiểm tra và đối soát thanh toán của đơn hàng.",
+            "DELIVERY_PAYMENT_NOT_UPDATED",
+          );
+        }
+        if (detail.orderStatus !== "DELIVERED" || detail.paymentStatus !== "PAID") {
+          throw new ApiError(0, "Chưa xác nhận được trạng thái giao hàng và thanh toán. Hãy tải lại dữ liệu.");
+        }
+      }
       return detail;
     },
     onSuccess: async (detail, session) => {
@@ -178,7 +197,9 @@ export function useUpdateAdminOrderStatus(orderId: string) {
       if (!isCurrentAdminOrdersSession(session.userId, session.role, session.token)) return;
       queryClient.setQueryData(detailKey(session), detail);
       invalidateRelated(session);
-      toast.success("Đã cập nhật trạng thái đơn hàng.");
+      toast.success(detail.orderStatus === "DELIVERED"
+        ? "Đã xác nhận giao hàng. Đơn hàng đã thanh toán."
+        : "Đã cập nhật trạng thái đơn hàng.");
     },
     onError: async (error, session) => {
       if (
@@ -186,7 +207,9 @@ export function useUpdateAdminOrderStatus(orderId: string) {
         error.code === "ORDER_ACTION_BUSY" || error.code === "INVALID_FULFILLMENT_TRANSITION" ||
         !isCurrentAdminOrdersSession(session.userId, session.role, session.token)
       ) return;
-      await reloadDetail(session).catch(() => undefined);
+      if (error.code !== "DELIVERY_PAYMENT_NOT_UPDATED") {
+        await reloadDetail(session).catch(() => undefined);
+      }
       if (!isCurrentAdminOrdersSession(session.userId, session.role, session.token)) return;
       invalidateRelated(session);
     },

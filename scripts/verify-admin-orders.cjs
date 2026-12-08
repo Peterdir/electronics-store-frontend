@@ -371,6 +371,113 @@ test("Queries: useUpdateAdminOrderStatus happy path, guards, busy 409, stale sta
   fixture.queryClient.clear();
 });
 
+test("Queries: xác nhận giao hàng kiểm tra thanh toán mới nhất và cập nhật cache", async (t) => {
+  const cases = [
+    { paymentMethod: "COD", paymentStatus: "UNPAID", allowed: true },
+    { paymentMethod: "COD", paymentStatus: "PAID", allowed: true },
+    { paymentMethod: "VNPAY", paymentStatus: "PAID", allowed: true },
+    { paymentMethod: "VNPAY", paymentStatus: "UNPAID", allowed: false },
+    { paymentMethod: "COD", paymentStatus: "PENDING_REFUND", allowed: false },
+    { paymentMethod: "COD", paymentStatus: "REFUNDED", allowed: false },
+    { paymentMethod: "VNPAY", paymentStatus: "PENDING_REFUND", allowed: false },
+    { paymentMethod: "VNPAY", paymentStatus: "REFUNDED", allowed: false },
+  ];
+
+  for (const scenario of cases) {
+    await t.test(`${scenario.paymentMethod} + ${scenario.paymentStatus}`, async () => {
+      let updateCalls = 0;
+      const latest = sampleOrder({ ...scenario, orderStatus: "SHIPPED" });
+      const delivered = { ...latest, orderStatus: "DELIVERED", paymentStatus: "PAID" };
+      const fixture = ordersQueryFixture({
+        getAdminOrderDetail: async () => latest,
+        updateAdminOrderStatus: async (_id, payload) => {
+          updateCalls++;
+          assert.deepEqual(payload, { newStatus: "DELIVERED" });
+          return delivered;
+        },
+      });
+      try {
+        // Dữ liệu màn hình đã cũ: mutation phải kiểm tra lại trạng thái từ API.
+        const detailKey = ["admin", "100", "MANAGER", "orders", "detail", fixture.orderId];
+        fixture.queryClient.setQueryData(detailKey, { ...latest, paymentStatus: "PAID" });
+        fixture.queries.useUpdateAdminOrderStatus(fixture.orderId);
+        const observer = new MutationObserver(fixture.queryClient, fixture.getMutationOptions());
+        const variables = {
+          ...fixture.baseSession(), expectedStatus: "SHIPPED", payload: { newStatus: "DELIVERED" },
+        };
+
+        if (scenario.allowed) {
+          const result = await observer.mutate(variables);
+          assert.equal(updateCalls, 1);
+          assert.equal(result.paymentStatus, "PAID");
+          assert.equal(fixture.queryClient.getQueryData(detailKey).orderStatus, "DELIVERED");
+          assert.equal(fixture.queryClient.getQueryData(detailKey).paymentStatus, "PAID");
+          assert.equal(fixture.toasts.length, 1);
+        } else {
+          await assert.rejects(observer.mutate(variables),
+            (error) => error.status === 400 && error.code === "INVALID_DELIVERY_PAYMENT");
+          assert.equal(updateCalls, 0);
+          assert.equal(fixture.toasts.length, 0);
+        }
+      } finally {
+        fixture.queryClient.clear();
+      }
+    });
+  }
+
+  await t.test("Không báo thành công khi Backend vẫn trả về chưa thanh toán", async () => {
+    let detailReads = 0;
+    const fixture = ordersQueryFixture({
+      getAdminOrderDetail: async () => sampleOrder({ orderStatus: ++detailReads === 1 ? "SHIPPED" : "DELIVERED" }),
+      updateAdminOrderStatus: async () => sampleOrder({ orderStatus: "DELIVERED", paymentStatus: "UNPAID" }),
+    });
+    try {
+      fixture.queries.useUpdateAdminOrderStatus(fixture.orderId);
+      const observer = new MutationObserver(fixture.queryClient, fixture.getMutationOptions());
+      await assert.rejects(observer.mutate({
+        ...fixture.baseSession(), expectedStatus: "SHIPPED", payload: { newStatus: "DELIVERED" },
+      }), (error) => error.status === 0 && error.code === "DELIVERY_PAYMENT_NOT_UPDATED");
+      assert.equal(detailReads, 2);
+      assert.equal(fixture.toasts.length, 0);
+      const detailKey = ["admin", "100", "MANAGER", "orders", "detail", fixture.orderId];
+      assert.equal(fixture.queryClient.getQueryData(detailKey).orderStatus, "DELIVERED");
+      assert.equal(fixture.queryClient.getQueryData(detailKey).paymentStatus, "UNPAID");
+    } finally {
+      fixture.queryClient.clear();
+    }
+  });
+
+  await t.test("Đọc lại trạng thái đã lưu khi response cập nhật chưa đồng bộ thanh toán", async () => {
+    let detailReads = 0;
+    let updateCalls = 0;
+    const fixture = ordersQueryFixture({
+      getAdminOrderDetail: async () => ++detailReads === 1
+        ? sampleOrder({ orderStatus: "SHIPPED" })
+        : sampleOrder({ orderStatus: "DELIVERED", paymentStatus: "PAID" }),
+      updateAdminOrderStatus: async () => {
+        updateCalls++;
+        return sampleOrder({ orderStatus: "DELIVERED", paymentStatus: "UNPAID" });
+      },
+    });
+    try {
+      fixture.queries.useUpdateAdminOrderStatus(fixture.orderId);
+      const observer = new MutationObserver(fixture.queryClient, fixture.getMutationOptions());
+      const result = await observer.mutate({
+        ...fixture.baseSession(), expectedStatus: "SHIPPED", payload: { newStatus: "DELIVERED" },
+      });
+      assert.equal(detailReads, 2);
+      assert.equal(updateCalls, 1);
+      assert.equal(result.orderStatus, "DELIVERED");
+      assert.equal(result.paymentStatus, "PAID");
+      const detailKey = ["admin", "100", "MANAGER", "orders", "detail", fixture.orderId];
+      assert.equal(fixture.queryClient.getQueryData(detailKey).paymentStatus, "PAID");
+      assert.equal(fixture.toasts.length, 1);
+    } finally {
+      fixture.queryClient.clear();
+    }
+  });
+});
+
 test("Queries: useCancelAdminOrder happy path (cả PENDING_REFUND), 403 STAFF, 409 busy, stale và invalid result", async () => {
   let detailStatus = "PENDING";
   let cancelResult = sampleOrder({ orderStatus: "CANCELLED", paymentStatus: "UNPAID" });

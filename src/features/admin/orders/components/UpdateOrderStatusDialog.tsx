@@ -3,12 +3,13 @@ import { ArrowRight, Check, CircleCheck, LoaderCircle, PackageCheck, Truck } fro
 import { useEffect, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { orderStatusLabels } from "@/features/orders/orderStatus";
+import { formatVND } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import { ApiError } from "@/shared/api/errors";
 import { hasPermission } from "@/shared/auth/permissions";
 import { useSession } from "@/shared/auth/session.store";
 import type { OrderStatus } from "@/shared/types/enums";
-import { getNextFulfillmentStatus } from "../orderActions";
+import { getDeliveryPaymentError, getNextFulfillmentStatus } from "../orderActions";
 import {
   isCurrentAdminOrdersSession,
   useUpdateAdminOrderStatus,
@@ -58,6 +59,9 @@ export function UpdateOrderStatusDialog({ order, disabled }: Props) {
   const mounted = useRef(false);
   const mutation = useUpdateAdminOrderStatus(order.id);
   const nextStatus = getNextFulfillmentStatus(order.orderStatus);
+  const requiresCodCollection = nextStatus === "DELIVERED" &&
+    order.paymentMethod === "COD" && order.paymentStatus === "UNPAID";
+  const deliveryPaymentError = nextStatus === "DELIVERED" ? getDeliveryPaymentError(order) : null;
   const NextStatusIcon = nextStatus ? fulfillmentIcons[nextStatus] : ArrowRight;
   const busy = mutation.isPending;
   const forbidden = mutation.error instanceof ApiError && mutation.error.status === 403;
@@ -72,7 +76,7 @@ export function UpdateOrderStatusDialog({ order, disabled }: Props) {
 
   function openConfirmation() {
     if (
-      disabled || busy || submitting.current || forbidden || !nextStatus || !userId || !role || !token ||
+      disabled || busy || submitting.current || forbidden || deliveryPaymentError || !nextStatus || !userId || !role || !token ||
       !isCurrentAdminOrdersSession(userId, role, token) || !hasPermission("order.updateStatus", role)
     ) return;
     setError(null);
@@ -80,7 +84,7 @@ export function UpdateOrderStatusDialog({ order, disabled }: Props) {
   }
 
   async function submit() {
-    if (!confirmation || !sameSession || submitting.current || busy || disabled || error || statusChanged) return;
+    if (!confirmation || !sameSession || submitting.current || busy || disabled || error || statusChanged || deliveryPaymentError) return;
     submitting.current = true;
     try {
       await mutation.mutateAsync(confirmation);
@@ -125,7 +129,7 @@ export function UpdateOrderStatusDialog({ order, disabled }: Props) {
               </div>
               <Dialog.Trigger render={
                 <Button
-                  disabled={disabled || busy || forbidden}
+                  disabled={disabled || busy || forbidden || Boolean(deliveryPaymentError)}
                   aria-label={`Chuyển sang trạng thái ${orderStatusLabels[nextStatus]}`}
                   className="h-auto min-h-14 w-full gap-3 rounded-xl px-4 py-3 whitespace-normal shadow-sm lg:w-auto lg:min-w-52"
                 />
@@ -138,6 +142,7 @@ export function UpdateOrderStatusDialog({ order, disabled }: Props) {
                 <ArrowRight aria-hidden="true" className="ml-auto size-4" />
               </Dialog.Trigger>
             </div>
+            {deliveryPaymentError && <p role="alert" className="text-sm text-destructive">{deliveryPaymentError}</p>}
           </div>
         )}
         <Dialog.Portal>
@@ -146,9 +151,13 @@ export function UpdateOrderStatusDialog({ order, disabled }: Props) {
             aria-busy={busy}
             className="fixed top-1/2 left-1/2 z-50 max-h-[85dvh] w-[calc(100%_-_2rem)] max-w-lg -translate-x-1/2 -translate-y-1/2 overflow-y-auto rounded-2xl border border-border bg-card p-5 text-card-foreground shadow-xl sm:p-6"
           >
-            <Dialog.Title className="text-lg font-semibold">Xác nhận chuyển trạng thái</Dialog.Title>
+            <Dialog.Title className="text-lg font-semibold">
+              {requiresCodCollection ? "Xác nhận giao hàng và thu tiền COD" : "Xác nhận chuyển trạng thái"}
+            </Dialog.Title>
             <Dialog.Description className="mt-2 text-sm text-muted-foreground">
-              Kiểm tra trạng thái mới của đơn #{order.id} trước khi xác nhận.
+              {requiresCodCollection
+                ? `Chỉ xác nhận khi khách đã nhận hàng và thanh toán đủ ${formatVND(order.totalPrice)} cho đơn #${order.id}. Hệ thống sẽ đồng thời chuyển thanh toán sang “Đã thanh toán”.`
+                : `Kiểm tra trạng thái mới của đơn #${order.id} trước khi xác nhận.`}
             </Dialog.Description>
             {confirmation && (
               <div className="mt-5">
@@ -159,23 +168,26 @@ export function UpdateOrderStatusDialog({ order, disabled }: Props) {
               className="mt-4 space-y-4"
               onSubmit={(event) => { event.preventDefault(); void submit(); }}
             >
-              {statusChanged && (
+              {statusChanged && !busy && !error && (
                 <p role="alert" className="text-sm text-destructive">
                   Trạng thái đơn đã thay đổi. Hãy đóng hộp thoại và chọn lại từ dữ liệu mới.
                 </p>
               )}
-              {error && <p role="alert" className="text-sm text-destructive">{error} Hãy đóng hộp thoại và kiểm tra dữ liệu trước khi chọn lại.</p>}
+              {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
+              {deliveryPaymentError && <p role="alert" className="text-sm text-destructive">{deliveryPaymentError}</p>}
               <div className="flex flex-col-reverse gap-2 border-t border-border pt-4 sm:flex-row sm:justify-end">
                 <Dialog.Close render={<Button type="button" variant="outline" disabled={busy} className="h-10 px-4" />}>
                   {error || statusChanged ? "Đóng" : "Quay lại"}
                 </Dialog.Close>
                 <Button
                   type="submit"
-                  disabled={busy || disabled || Boolean(error) || statusChanged}
+                  disabled={busy || disabled || Boolean(error) || statusChanged || Boolean(deliveryPaymentError)}
                   className="h-auto min-h-10 gap-2 px-4 py-2 whitespace-normal"
                 >
                   {busy ? <LoaderCircle aria-hidden="true" className="size-4 motion-safe:animate-spin" /> : <Check aria-hidden="true" className="size-4" />}
-                  {busy ? "Đang cập nhật…" : `Xác nhận: ${confirmation ? orderStatusLabels[confirmation.payload.newStatus] : "chuyển trạng thái"}`}
+                  {busy ? "Đang cập nhật…" : requiresCodCollection
+                    ? "Xác nhận đã giao và thu đủ tiền COD"
+                    : `Xác nhận: ${confirmation ? orderStatusLabels[confirmation.payload.newStatus] : "chuyển trạng thái"}`}
                 </Button>
               </div>
             </form>
