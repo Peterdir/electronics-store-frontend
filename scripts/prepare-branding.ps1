@@ -15,6 +15,9 @@ function Export-TecAsset {
     )
 
     $source = [System.Drawing.Image]::FromFile((Join-Path $brandingPath $SourceName))
+    if ($SourceBounds.IsEmpty) {
+        $SourceBounds = [System.Drawing.Rectangle]::new(0, 0, $source.Width, $source.Height)
+    }
     $bitmap = [System.Drawing.Bitmap]::new($Width, $Height)
     $graphics = [System.Drawing.Graphics]::FromImage($bitmap)
     try {
@@ -31,10 +34,10 @@ function Export-TecAsset {
     }
 }
 
-# Bounds match the supplied Gemini exports; keep the original files unchanged.
-$logoBounds = [System.Drawing.Rectangle]::new(520, 512, 1680, 512)
-Export-TecAsset "tec-logo.png" "tec-logo.png" $logoBounds 656 200
-Export-TecAsset "tec-logo-light.png" "tec-logo-light.png" $logoBounds 656 200
+# Use the edited logos without the tagline; keep the original Gemini exports.
+$logoBounds = [System.Drawing.Rectangle]::Empty
+Export-TecAsset "tec-logo-no-tagline.png" "tec-logo-no-tagline.png" $logoBounds 720 240
+Export-TecAsset "tec-logo-no-tagline-light.png" "tec-logo-no-tagline-light.png" $logoBounds 720 240
 
 $iconBounds = [System.Drawing.Rectangle]::new(495, 550, 1056, 1056)
 foreach ($size in @(32, 180, 192)) {

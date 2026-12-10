@@ -51,7 +51,7 @@ export function StorefrontFooter() {
             aria-label="TEC — Trang chủ"
             className="inline-flex w-fit items-center gap-2.5 rounded-lg outline-none focus-visible:ring-2 focus-visible:ring-ring"
           >
-            <BrandLogo className="h-20" />
+            <BrandLogo className="h-16" />
           </Link>
 
           <p className="max-w-xs text-sm leading-6 text-muted-foreground">
