@@ -9,9 +9,9 @@ logos. The original Gemini exports remain available in `public/branding/`.
 | Dark background | `public/branding/tec-logo-no-tagline.png` | `public/branding/web/tec-logo-no-tagline.png` |
 | Light background | `public/branding/tec-logo-no-tagline-light.png` | `public/branding/web/tec-logo-no-tagline-light.png` |
 
-Run `./scripts/prepare-branding.ps1` in PowerShell on Windows to export the
-720 × 240 website logos and existing favicon sizes. `BrandLogo` selects the
-appropriate logo using the website's `dark` class.
+The optimized 720 × 240 website logos and favicon files are committed in
+`public/branding/web/` and are used directly during builds and at runtime.
+`BrandLogo` selects the appropriate logo using the website's `dark` class.
 
 ## Dark logo edit prompt
 
