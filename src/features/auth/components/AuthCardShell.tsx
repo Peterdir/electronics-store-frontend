@@ -1,8 +1,11 @@
 import type { ReactNode } from "react";
+import { cn } from "@/lib/utils";
 import { PageTransition } from "@/shared/motion/PageTransition";
 
 interface AuthCardShellProps {
-  icon: ReactNode;
+  icon?: ReactNode;
+  brand?: ReactNode;
+  headerAlign?: "left" | "center";
   title: string;
   subtitle?: string;
   children: ReactNode;
@@ -12,12 +15,16 @@ interface AuthCardShellProps {
 
 export function AuthCardShell({
   icon,
+  brand,
+  headerAlign = "left",
   title,
   subtitle,
   children,
   footer,
   maxWidthClass = "max-w-md",
 }: AuthCardShellProps) {
+  const isCentered = headerAlign === "center";
+
   return (
     <PageTransition>
       <div className="relative isolate flex min-h-[calc(100vh-14rem)] items-center justify-center py-6 sm:py-10">
@@ -43,18 +50,38 @@ export function AuthCardShell({
             className="pointer-events-none absolute inset-x-0 top-0 h-px bg-gradient-to-r from-transparent via-primary/50 to-transparent"
           />
 
-          <div className="space-y-2.5">
-            <span className="flex size-11 items-center justify-center rounded-xl border border-primary/30 bg-primary/10 text-primary shadow-[0_0_24px_-8px_color-mix(in_oklab,var(--primary)_60%,transparent)]">
-              {icon}
-            </span>
-            <h1 className="text-2xl font-bold tracking-tight text-foreground">
-              {title}
-            </h1>
-            {subtitle && (
-              <p className="text-sm leading-6 text-muted-foreground">
-                {subtitle}
-              </p>
+          <div
+            className={cn(
+              isCentered
+                ? "flex flex-col items-center text-center"
+                : "space-y-2.5",
             )}
+          >
+            {brand && (
+              <div
+                className={cn(
+                  "mb-5 flex w-full border-b border-border/60 pb-5",
+                  isCentered ? "justify-center" : "justify-start",
+                )}
+              >
+                {brand}
+              </div>
+            )}
+            {icon && (
+              <span className="flex size-11 items-center justify-center rounded-xl border border-primary/30 bg-primary/10 text-primary shadow-[0_0_24px_-8px_color-mix(in_oklab,var(--primary)_60%,transparent)]">
+                {icon}
+              </span>
+            )}
+            <div className={cn(isCentered ? "space-y-1.5" : "space-y-2.5")}>
+              <h1 className="text-2xl font-bold tracking-tight text-foreground">
+                {title}
+              </h1>
+              {subtitle && (
+                <p className="text-sm leading-6 text-muted-foreground">
+                  {subtitle}
+                </p>
+              )}
+            </div>
           </div>
 
           {children}
