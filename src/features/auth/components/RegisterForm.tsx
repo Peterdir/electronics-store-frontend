@@ -110,7 +110,7 @@ export function RegisterForm() {
     <form
       noValidate
       onSubmit={handleSubmit(handleValidSubmit)}
-      className="mt-6 space-y-4"
+      className="mt-6 space-y-5"
     >
       <fieldset disabled={registration.isPending} className="space-y-4">
         {fields.map(({ name, label }) => {
@@ -125,7 +125,7 @@ export function RegisterForm() {
           };
 
           return (
-            <div key={name} className="space-y-1.5">
+            <div key={name} className="space-y-2">
               <label
                 htmlFor={id}
                 className="block text-sm font-medium text-foreground"
@@ -134,10 +134,10 @@ export function RegisterForm() {
               </label>
 
               {name === "email" ? (
-                <div className="relative">
+                <div className="group relative">
                   <Mail
                     aria-hidden="true"
-                    className="pointer-events-none absolute left-3.5 top-1/2 size-4 -translate-y-1/2 text-muted-foreground"
+                    className="pointer-events-none absolute left-3.5 top-1/2 size-4 -translate-y-1/2 text-muted-foreground transition-colors duration-150 group-focus-within:text-primary"
                   />
                   <input
                     {...inputProps}
@@ -151,6 +151,11 @@ export function RegisterForm() {
                 <PasswordInput
                   {...inputProps}
                   autoComplete="new-password"
+                  placeholder={
+                    name === "password"
+                      ? "Tối thiểu 8 ký tự"
+                      : "Nhập lại mật khẩu"
+                  }
                   leadingIcon={<Lock className="size-4" />}
                 />
               )}
@@ -172,7 +177,7 @@ export function RegisterForm() {
 
         <Button
           type="submit"
-          className="btn-sheen group min-h-11 w-full gap-2 rounded-xl text-sm font-semibold"
+          className="btn-sheen group min-h-11 w-full gap-2 rounded-xl text-sm font-semibold shadow-[inset_0_1px_0_rgb(255_255_255_/_0.35),0_10px_24px_-10px_color-mix(in_oklab,var(--primary)_65%,transparent)]"
         >
           {registration.isPending ? (
             <>

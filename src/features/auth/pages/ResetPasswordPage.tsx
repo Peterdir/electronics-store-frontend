@@ -5,7 +5,6 @@ import {
   CheckCircle2,
   LoaderCircle,
   Lock,
-  LockKeyhole,
 } from "lucide-react";
 import { AnimatePresence } from "motion/react";
 import * as m from "motion/react-m";
@@ -89,9 +88,10 @@ function ResetPasswordContent({ token }: { token: string }) {
 
   return (
     <AuthCardShell
-      icon={<LockKeyhole aria-hidden="true" className="size-5" />}
-      title="Đặt lại mật khẩu"
-      subtitle="Tạo mật khẩu mới bảo mật cho tài khoản của bạn."
+      badge="Bảo mật tài khoản"
+      title="Đặt lại"
+      titleAccent="mật khẩu"
+      subtitle="Tạo mật khẩu mới đủ mạnh để bảo vệ tài khoản TEC của bạn."
       footer={
         <div className="flex flex-wrap items-center justify-between gap-3">
           <Link
@@ -129,11 +129,14 @@ function ResetPasswordContent({ token }: { token: string }) {
                 initial={{ scale: 0.5, opacity: 0 }}
                 animate={{ scale: 1, opacity: 1 }}
                 transition={SPRING_SNAPPY}
-                className="flex size-8 shrink-0 items-center justify-center rounded-full border border-emerald-500/40 bg-emerald-500/15 text-emerald-300"
+                className="flex size-8 shrink-0 items-center justify-center rounded-full border border-emerald-500/40 bg-emerald-500/15 text-emerald-700 dark:text-emerald-300"
               >
                 <CheckCircle2 aria-hidden="true" className="size-4" />
               </m.span>
-              <p role="status" className="text-sm leading-6 text-emerald-200">
+              <p
+                role="status"
+                className="text-sm leading-6 text-emerald-800 dark:text-emerald-200"
+              >
                 Mật khẩu đã được đặt lại. Hãy đăng nhập bằng mật khẩu mới.
               </p>
             </div>
@@ -197,6 +200,11 @@ function ResetPasswordContent({ token }: { token: string }) {
                     {...register(name)}
                     id={`reset-${name}`}
                     autoComplete="new-password"
+                    placeholder={
+                      name === "newPassword"
+                        ? "Tối thiểu 8 ký tự"
+                        : "Nhập lại mật khẩu"
+                    }
                     leadingIcon={<Lock className="size-4" />}
                     aria-invalid={Boolean(errors[name])}
                     aria-describedby={
@@ -219,7 +227,7 @@ function ResetPasswordContent({ token }: { token: string }) {
 
               <Button
                 type="submit"
-                className="btn-sheen group min-h-11 w-full gap-2 rounded-xl text-sm font-semibold"
+                className="btn-sheen group min-h-11 w-full gap-2 rounded-xl text-sm font-semibold shadow-[inset_0_1px_0_rgb(255_255_255_/_0.35),0_10px_24px_-10px_color-mix(in_oklab,var(--primary)_65%,transparent)]"
               >
                 {reset.isPending ? (
                   <>

@@ -3,7 +3,6 @@ import {
   AlertCircle,
   ArrowLeft,
   ArrowRight,
-  KeyRound,
   LoaderCircle,
   Mail,
   MailCheck,
@@ -57,9 +56,10 @@ export function ForgotPasswordPage() {
 
   return (
     <AuthCardShell
-      icon={<KeyRound aria-hidden="true" className="size-5" />}
-      title="Quên mật khẩu"
-      subtitle="Nhập email tài khoản để nhận liên kết đặt lại mật khẩu."
+      badge="Khôi phục truy cập"
+      title="Quên"
+      titleAccent="mật khẩu"
+      subtitle="Nhập email đã đăng ký để nhận liên kết đặt lại mật khẩu an toàn."
       footer={
         <div className="text-center">
           <Link
@@ -85,10 +85,10 @@ export function ForgotPasswordPage() {
             >
               Email
             </label>
-            <div className="relative">
+            <div className="group relative">
               <Mail
                 aria-hidden="true"
-                className="pointer-events-none absolute left-3.5 top-1/2 size-4 -translate-y-1/2 text-muted-foreground"
+                className="pointer-events-none absolute left-3.5 top-1/2 size-4 -translate-y-1/2 text-muted-foreground transition-colors duration-150 group-focus-within:text-primary"
               />
               <input
                 {...register("email")}
@@ -116,7 +116,7 @@ export function ForgotPasswordPage() {
 
           <Button
             type="submit"
-            className="btn-sheen group min-h-11 w-full gap-2 rounded-xl text-sm font-semibold"
+            className="btn-sheen group min-h-11 w-full gap-2 rounded-xl text-sm font-semibold shadow-[inset_0_1px_0_rgb(255_255_255_/_0.35),0_10px_24px_-10px_color-mix(in_oklab,var(--primary)_65%,transparent)]"
           >
             {request.isPending ? (
               <>
@@ -165,7 +165,7 @@ export function ForgotPasswordPage() {
               exit={{ opacity: 0, y: -4 }}
               transition={{ duration: 0.18, ease: EASE_OUT_EXPO }}
               role="status"
-              className="flex items-start gap-2 rounded-xl border border-emerald-500/30 bg-emerald-500/10 p-3 text-xs font-medium leading-5 text-emerald-300"
+              className="flex items-start gap-2 rounded-xl border border-emerald-500/30 bg-emerald-500/10 p-3 text-xs font-medium leading-5 text-emerald-700 dark:text-emerald-300"
             >
               <MailCheck
                 aria-hidden="true"

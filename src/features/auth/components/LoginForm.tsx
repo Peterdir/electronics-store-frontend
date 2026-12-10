@@ -68,9 +68,9 @@ export function LoginForm() {
     <form
       noValidate
       onSubmit={handleSubmit(handleValidSubmit)}
-      className="mt-6 space-y-4"
+      className="mt-6 space-y-5"
     >
-      <div className="space-y-1.5">
+      <div className="space-y-2">
         <label
           htmlFor="login-email"
           className="block text-sm font-medium text-foreground"
@@ -78,10 +78,10 @@ export function LoginForm() {
           Email
         </label>
 
-        <div className="relative">
+        <div className="group relative">
           <Mail
             aria-hidden="true"
-            className="pointer-events-none absolute left-3.5 top-1/2 size-4 -translate-y-1/2 text-muted-foreground"
+            className="pointer-events-none absolute left-3.5 top-1/2 size-4 -translate-y-1/2 text-muted-foreground transition-colors duration-150 group-focus-within:text-primary"
           />
           <input
             {...register("email")}
@@ -106,18 +106,28 @@ export function LoginForm() {
         )}
       </div>
 
-      <div className="space-y-1.5">
-        <label
-          htmlFor="login-password"
-          className="block text-sm font-medium text-foreground"
-        >
-          Mật khẩu
-        </label>
+      <div className="space-y-2">
+        <div className="flex items-center justify-between gap-2">
+          <label
+            htmlFor="login-password"
+            className="block text-sm font-medium text-foreground"
+          >
+            Mật khẩu
+          </label>
+
+          <Link
+            to="/forgot-password"
+            className="text-xs font-medium text-primary transition-colors hover:underline focus-visible:outline-2 focus-visible:outline-ring"
+          >
+            Quên mật khẩu?
+          </Link>
+        </div>
 
         <PasswordInput
           {...register("password")}
           id="login-password"
           autoComplete="current-password"
+          placeholder="Nhập mật khẩu của bạn"
           leadingIcon={<Lock className="size-4" />}
           aria-invalid={Boolean(errors.password)}
           aria-describedby={
@@ -138,7 +148,7 @@ export function LoginForm() {
 
       <Button
         type="submit"
-        className="btn-sheen group min-h-11 w-full gap-2 rounded-xl text-sm font-semibold"
+        className="btn-sheen group min-h-11 w-full gap-2 rounded-xl text-sm font-semibold shadow-[inset_0_1px_0_rgb(255_255_255_/_0.35),0_10px_24px_-10px_color-mix(in_oklab,var(--primary)_65%,transparent)]"
         disabled={loginMutation.isPending}
       >
         {loginMutation.isPending ? (

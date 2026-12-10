@@ -22,11 +22,11 @@ export function PasswordInput({
   }
 
   return (
-    <div className="relative">
+    <div className="group relative">
       {leadingIcon && (
         <span
           aria-hidden="true"
-          className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-muted-foreground"
+          className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-muted-foreground transition-colors duration-150 group-focus-within:text-primary"
         >
           {leadingIcon}
         </span>

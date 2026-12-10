@@ -3,7 +3,6 @@ import {
   ArrowRight,
   CheckCircle2,
   LoaderCircle,
-  ShieldCheck,
 } from "lucide-react";
 import { AnimatePresence } from "motion/react";
 import * as m from "motion/react-m";
@@ -47,9 +46,10 @@ function VerificationContent({ token }: { token: string }) {
 
   return (
     <AuthCardShell
-      icon={<ShieldCheck aria-hidden="true" className="size-5" />}
-      title="Xác thực email"
-      subtitle="Kích hoạt tài khoản và đăng nhập ngay với liên kết xác thực."
+      badge="Kích hoạt tài khoản"
+      title="Xác thực"
+      titleAccent="email"
+      subtitle="Xác nhận liên kết để kích hoạt và đăng nhập ngay vào tài khoản TEC."
       footer={
         <div className="space-y-2.5 text-xs leading-5">
           <p>
@@ -87,7 +87,7 @@ function VerificationContent({ token }: { token: string }) {
 
             <Button
               type="button"
-              className="btn-sheen group min-h-11 w-full gap-2 rounded-xl text-sm font-semibold"
+              className="btn-sheen group min-h-11 w-full gap-2 rounded-xl text-sm font-semibold shadow-[inset_0_1px_0_rgb(255_255_255_/_0.35),0_10px_24px_-10px_color-mix(in_oklab,var(--primary)_65%,transparent)]"
               disabled={verification.isPending || verification.isSuccess}
               onClick={handleVerify}
             >

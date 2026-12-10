@@ -1,4 +1,3 @@
-import { UserPlus } from "lucide-react";
 import { Link } from "react-router";
 import { AuthCardShell } from "../components/AuthCardShell";
 import { RegisterForm } from "../components/RegisterForm";
@@ -6,9 +5,11 @@ import { RegisterForm } from "../components/RegisterForm";
 export function RegisterPage() {
   return (
     <AuthCardShell
-      icon={<UserPlus aria-hidden="true" className="size-5" />}
+      authMode="register"
+      badge="Thành viên mới"
       title="Tạo tài khoản"
-      subtitle="Đăng ký bằng email và xác thực để bắt đầu mua sắm."
+      titleAccent="TEC"
+      subtitle="Đăng ký bằng email và xác thực để bắt đầu trải nghiệm mua sắm chính hãng."
       footer={
         <p className="text-center">
           Đã có tài khoản?{" "}

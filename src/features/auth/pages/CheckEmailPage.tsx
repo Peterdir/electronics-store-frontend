@@ -1,4 +1,4 @@
-import { CheckCircle2, Inbox, Mail, MailCheck } from "lucide-react";
+import { CheckCircle2, Inbox, Mail } from "lucide-react";
 import { Link, useLocation } from "react-router";
 import { AuthCardShell } from "../components/AuthCardShell";
 import { ResendVerificationButton } from "../components/ResendVerificationButton";
@@ -15,9 +15,10 @@ export function CheckEmailPage() {
 
   return (
     <AuthCardShell
-      icon={<MailCheck aria-hidden="true" className="size-5" />}
-      title="Kiểm tra email"
-      subtitle="Hoàn tất bước xác thực để kích hoạt tài khoản của bạn."
+      badge="Xác thực tài khoản"
+      title="Kiểm tra"
+      titleAccent="hộp thư"
+      subtitle="Hoàn tất bước xác thực email để kích hoạt tài khoản TEC của bạn."
       footer={
         <div className="flex flex-wrap items-center justify-between gap-3">
           <Link
@@ -56,7 +57,7 @@ export function CheckEmailPage() {
             {message && (
               <p
                 role="status"
-                className="flex items-start gap-2 rounded-xl border border-emerald-500/30 bg-emerald-500/10 p-3 text-xs font-medium text-emerald-300"
+                className="flex items-start gap-2 rounded-xl border border-emerald-500/30 bg-emerald-500/10 p-3 text-xs font-medium text-emerald-700 dark:text-emerald-300"
               >
                 <CheckCircle2
                   aria-hidden="true"
