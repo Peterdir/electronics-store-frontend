@@ -61,7 +61,7 @@ export function HomePage() {
                   aria-hidden="true"
                   className="size-1.5 rounded-full bg-primary shadow-[0_0_8px_var(--primary)]"
                 />
-                Electronics Store • Thiết bị chính hãng
+                TEC • Thiết bị chính hãng
               </p>
             </StaggerItem>
 

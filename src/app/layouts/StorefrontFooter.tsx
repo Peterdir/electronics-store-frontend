@@ -1,6 +1,7 @@
-import { Cpu, CreditCard, RefreshCw, ShieldCheck } from "lucide-react";
+import { CreditCard, RefreshCw, ShieldCheck } from "lucide-react";
 import { Link } from "react-router";
 import { policyLinks } from "@/features/policies/links";
+import { BrandLogo } from "@/shared/components/BrandLogo";
 
 const exploreLinks = [
   { to: "/", label: "Trang chủ" },
@@ -47,19 +48,10 @@ export function StorefrontFooter() {
         <div className="space-y-4">
           <Link
             to="/"
+            aria-label="TEC — Trang chủ"
             className="inline-flex w-fit items-center gap-2.5 rounded-lg outline-none focus-visible:ring-2 focus-visible:ring-ring"
           >
-            <span className="flex size-10 items-center justify-center rounded-xl border border-primary/25 bg-primary/10 text-primary">
-              <Cpu aria-hidden="true" className="size-5" strokeWidth={1.7} />
-            </span>
-            <span className="flex flex-col">
-              <span className="text-lg leading-tight font-bold tracking-tight">
-                Electronics<span className="text-primary">.</span>
-              </span>
-              <span className="text-[10px] font-semibold tracking-[0.24em] text-muted-foreground uppercase">
-                Store
-              </span>
-            </span>
+            <BrandLogo className="h-20" />
           </Link>
 
           <p className="max-w-xs text-sm leading-6 text-muted-foreground">
@@ -135,7 +127,7 @@ export function StorefrontFooter() {
 
       <div className="border-t border-border/60">
         <div className="mx-auto flex w-full max-w-[1400px] flex-wrap items-center justify-between gap-3 px-4 py-5 text-xs text-muted-foreground sm:px-6 lg:px-8">
-          <p>© {new Date().getFullYear()} Electronics Store. Bảo lưu mọi quyền.</p>
+          <p>© {new Date().getFullYear()} TEC. Bảo lưu mọi quyền.</p>
           <p className="text-muted-foreground/80">
             Thiết bị công nghệ chọn lọc • Tra cứu &amp; So sánh thông số
           </p>

@@ -1,9 +1,10 @@
-import { ArrowUpRight, Cpu } from "lucide-react";
+import { ArrowUpRight } from "lucide-react";
 import { Suspense } from "react";
 import { Link, Outlet } from "react-router";
 import { AdminSidebar } from "@/features/admin/components/AdminSidebar";
 import { UserMenu } from "@/features/auth/components/UserMenu";
 import { SkeletonBlock } from "@/shared/motion/SkeletonShimmer";
+import { BrandLogo } from "@/shared/components/BrandLogo";
 
 export function AdminLayout() {
   return (
@@ -24,15 +25,10 @@ export function AdminLayout() {
         <div className="mx-auto flex min-h-16 max-w-screen-2xl flex-wrap items-center justify-between gap-4 px-4 py-2.5 sm:px-6">
           <Link
             to="/admin"
+            aria-label="TEC — Quản trị"
             className="flex items-center gap-3 rounded-xl font-semibold tracking-tight text-foreground focus-visible:outline-2 focus-visible:outline-ring"
           >
-            <span
-              aria-hidden="true"
-              className="flex size-9 shrink-0 items-center justify-center rounded-xl border border-primary/35 bg-primary/10 text-primary shadow-[0_0_20px_-8px_color-mix(in_oklab,var(--primary)_60%,transparent)]"
-            >
-              <Cpu className="size-4" />
-            </span>
-            <span>Electronics Store</span>
+            <BrandLogo />
             <span className="rounded-full border border-primary/30 bg-primary/10 px-2.5 py-0.5 text-xs font-medium text-primary">
               Quản trị
             </span>

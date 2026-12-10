@@ -1,4 +1,4 @@
-import { ArrowRightLeft, Cpu, Grid2X2, House, Package, ShoppingCart, TicketPercent } from "lucide-react"
+import { ArrowRightLeft, Grid2X2, House, Package, ShoppingCart, TicketPercent } from "lucide-react"
 import * as m from "motion/react-m"
 import { useSyncExternalStore } from "react"
 import { Link, NavLink, useLocation, useMatch, useNavigate } from "react-router"
@@ -6,6 +6,7 @@ import { UserMenu } from "@/features/auth/components/UserMenu"
 import { useCart } from "@/features/cart/useCart"
 import { SearchBar } from "@/features/catalog/components/SearchBar"
 import { SPRING_INDICATOR, SPRING_SNAPPY } from "@/shared/motion"
+import { BrandLogo } from "@/shared/components/BrandLogo"
 
 const navigation = [
     { to: "/", label: "Trang chủ", icon: House, end: true },
@@ -67,16 +68,10 @@ export function StorefrontHeader() {
             <div className="mx-auto grid w-full max-w-[1400px] grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-2.5 px-4 pt-2.5 sm:px-6 lg:h-15 lg:grid-cols-[auto_auto_minmax(0,1fr)_auto] lg:gap-x-6 lg:gap-y-0 lg:py-0 lg:px-8">
                 <Link
                     to="/"
-                    aria-label="Electronics Store — Trang chủ"
+                    aria-label="TEC — Trang chủ"
                     className="group col-start-1 row-start-1 flex w-fit min-w-0 items-center gap-2.5 rounded-lg outline-none focus-visible:ring-2 focus-visible:ring-ring"
                 >
-                    <span className="flex size-9 shrink-0 items-center justify-center rounded-xl border border-primary/25 bg-primary/10 text-primary transition-all duration-300 group-hover:border-primary/50 group-hover:bg-primary/15 group-hover:shadow-[0_0_22px_-6px_color-mix(in_oklab,var(--primary)_60%,transparent)]">
-                        <Cpu aria-hidden="true" className="size-5 transition-transform duration-300 group-hover:scale-105" strokeWidth={1.7} />
-                    </span>
-                    <span className="flex flex-col">
-                        <span className="text-base leading-tight font-bold tracking-tight sm:text-lg">Electronics<span className="text-primary">.</span></span>
-                        <span className="text-[9px] font-semibold tracking-[0.24em] text-muted-foreground uppercase">Store</span>
-                    </span>
+                    <BrandLogo />
                 </Link>
 
                 <SearchBar
