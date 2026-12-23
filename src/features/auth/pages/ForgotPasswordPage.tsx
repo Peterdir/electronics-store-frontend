@@ -5,7 +5,6 @@ import {
   ArrowRight,
   LoaderCircle,
   Mail,
-  MailCheck,
 } from "lucide-react";
 import { AnimatePresence } from "motion/react";
 import * as m from "motion/react-m";
@@ -13,6 +12,7 @@ import { useForm } from "react-hook-form";
 import { Link } from "react-router";
 import { Button } from "@/components/ui/button";
 import { ApiError } from "@/shared/api/errors";
+import { EmailLinkNotice } from "@/shared/components/EmailLinkNotice";
 import { EASE_OUT_EXPO } from "@/shared/motion/presets";
 import { AuthCardShell } from "../components/AuthCardShell";
 import { useForgotPassword } from "../queries";
@@ -158,24 +158,18 @@ export function ForgotPasswordPage() {
           )}
 
           {request.isSuccess && (
-            <m.p
+            <m.div
               key="forgot-success"
               initial={{ opacity: 0, y: -4 }}
               animate={{ opacity: 1, y: 0 }}
               exit={{ opacity: 0, y: -4 }}
               transition={{ duration: 0.18, ease: EASE_OUT_EXPO }}
-              role="status"
-              className="flex items-start gap-2 rounded-xl border border-emerald-500/30 bg-emerald-500/10 p-3 text-xs font-medium leading-5 text-emerald-700 dark:text-emerald-300"
             >
-              <MailCheck
-                aria-hidden="true"
-                className="mt-0.5 size-4 shrink-0"
-              />
-              <span>
-                Yêu cầu đã được xử lý. Hãy kiểm tra hộp thư và thư mục spam để
-                mở liên kết đặt lại mật khẩu.
-              </span>
-            </m.p>
+              <EmailLinkNotice kind="reset">
+                Nếu địa chỉ này đã đăng ký, bạn sẽ nhận được thư từ TEC để tạo
+                mật khẩu mới. Hãy kiểm tra cả thư mục thư rác.
+              </EmailLinkNotice>
+            </m.div>
           )}
         </AnimatePresence>
       </form>

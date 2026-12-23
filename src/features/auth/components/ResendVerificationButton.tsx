@@ -108,10 +108,10 @@ export function ResendVerificationButton({ email }: ResendVerificationProps) {
             exit={{ opacity: 0, y: -4 }}
             transition={{ duration: 0.18, ease: EASE_OUT_EXPO }}
             role="status"
-            className="flex items-start gap-2 rounded-xl border border-emerald-500/30 bg-emerald-500/10 p-3 text-xs font-medium text-emerald-300"
+            className="flex items-start gap-2 rounded-xl border border-emerald-500/30 bg-emerald-500/10 p-3 text-xs font-medium leading-5 text-emerald-700 dark:text-emerald-300"
           >
             <CheckCircle2 aria-hidden="true" className="mt-0.5 size-4 shrink-0" />
-            <span>{resend.data.message}</span>
+            <span>TEC đã nhận yêu cầu gửi lại. Hãy kiểm tra hộp thư của bạn.</span>
           </m.p>
         )}
 

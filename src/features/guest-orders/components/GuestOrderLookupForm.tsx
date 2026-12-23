@@ -1,12 +1,10 @@
 import { useRef, useState, type FormEvent } from "react";
 import { Mail } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { EmailLinkNotice } from "@/shared/components/EmailLinkNotice";
 import { useRequestGuestOrderLink } from "../queries";
 import { guestLookupSchema } from "../schemas";
 import { getGuestOrderErrorMessage } from "../utils";
-
-const notice =
-  "Nếu thông tin khớp với đơn hàng, liên kết sẽ được gửi đến email của bạn. Vui lòng kiểm tra cả thư rác.";
 
 export function GuestOrderLookupForm({ initialOrderId = "" }: { initialOrderId?: string }) {
   const [orderId, setOrderId] = useState(initialOrderId);
@@ -72,19 +70,21 @@ export function GuestOrderLookupForm({ initialOrderId = "" }: { initialOrderId?:
         />
       </div>
       {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
-      {sent && (
-        <p role="status" className="rounded-xl border border-primary/30 bg-primary/10 p-3 text-sm">
-          {notice}
-        </p>
-      )}
       <Button type="submit" disabled={request.isPending} className="min-h-11 w-full gap-2">
         <Mail className="size-4" aria-hidden="true" />
         {request.isPending ? "Đang gửi yêu cầu…" : "Gửi liên kết tra cứu"}
       </Button>
-      <p className="text-xs leading-5 text-muted-foreground">
-        Liên kết dùng một lần và hết hạn sau 30 phút. Nếu đơn cũ chưa có email,
-        vui lòng liên hệ cửa hàng để được hỗ trợ.
-      </p>
+      {sent ? (
+        <EmailLinkNotice kind="order">
+          Nếu thông tin khớp với đơn hàng, bạn sẽ nhận được thư từ TEC.
+          Hãy kiểm tra cả thư mục thư rác và không chia sẻ liên kết này.
+        </EmailLinkNotice>
+      ) : (
+        <p className="text-xs leading-5 text-muted-foreground">
+          Liên kết dùng một lần và hết hạn sau 30 phút. Nếu đơn cũ chưa có email,
+          vui lòng liên hệ cửa hàng để được hỗ trợ.
+        </p>
+      )}
     </form>
   );
 }
