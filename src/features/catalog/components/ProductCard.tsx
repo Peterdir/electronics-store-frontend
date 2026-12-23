@@ -2,8 +2,9 @@ import { ImageOff, Star } from "lucide-react";
 import type { ProductResponse } from "../types";
 import { formatVND } from "@/lib/format";
 import { useState } from "react";
-import { Link } from "react-router";
+import { Link, useLocation } from "react-router";
 import { SpotlightCard } from "@/shared/motion";
+import { buildProductListReturnState } from "../navigation";
 import { CompareToggleButton } from "./CompareToggleButton";
 import { WishlistToggleButton } from "@/features/wishlist";
 
@@ -13,8 +14,14 @@ interface ProductCardProps {
 
 export function ProductCard({ product }: ProductCardProps) {
   const [imageFailed, setImageFailed] = useState(false);
+  const location = useLocation();
   const imageUrl = product.primaryImageUrl;
   const detailUrl = `/products/${product.id}`;
+  const detailState = buildProductListReturnState(
+    location.pathname,
+    location.search,
+    product.categoryName,
+  );
   const rating = product.averageRating;
 
   return (
@@ -44,6 +51,7 @@ export function ProductCard({ product }: ProductCardProps) {
 
         <Link
           to={detailUrl}
+          state={detailState}
           aria-label={`Xem chi tiết ${product.name}`}
           className="relative block h-full w-full focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring"
         >
@@ -71,6 +79,7 @@ export function ProductCard({ product }: ProductCardProps) {
 
         <Link
           to={detailUrl}
+          state={detailState}
           className="line-clamp-2 min-h-10 wrap-anywhere text-sm font-medium leading-5 text-foreground transition-colors group-hover:text-primary/95 hover:text-primary focus-visible:outline-2 focus-visible:outline-ring"
         >
           {product.name}

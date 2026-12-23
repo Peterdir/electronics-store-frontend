@@ -1,6 +1,6 @@
 import { ArrowLeft, Star } from "lucide-react";
 import { useEffect, useState } from "react";
-import { Link, useParams } from "react-router";
+import { Link, useLocation, useParams } from "react-router";
 import { WishlistToggleButton } from "@/features/wishlist";
 import { ApiError } from "@/shared/api/errors";
 import { PageTransition } from "@/shared/motion/PageTransition";
@@ -10,21 +10,37 @@ import { CompareToggleButton } from "../components/CompareToggleButton";
 import { ProductGallery } from "../components/ProductGallery";
 import { ProductPurchaseOptions } from "../components/ProductPurchaseOptions";
 import { SpecTable } from "../components/SpecTable";
-import { useGetProductDetails } from "../queries";
+import { resolveProductBackLink, resolveProductCategory } from "../navigation";
+import { useGetCategories, useGetProductDetails } from "../queries";
 import { ProductReviews } from "@/features/reviews/components/ProductReviews";
 import { useProductReviews } from "@/features/reviews/publicQueries";
 
 export function ProductDetailPage() {
-  const [selectedVariantId, setSelectedVariantId] = useState<string | null>(
-    null,
-  );
+  const [selection, setSelection] = useState<{
+    productId: string;
+    variantId: string;
+  } | null>(null);
 
   const { id } = useParams<{ id: string }>();
+  const location = useLocation();
   const productId = id && /^[1-9]\d*$/.test(id) ? id : "";
   const detailQuery = useGetProductDetails(productId);
+  const categoriesQuery = useGetCategories();
   const reviewsQuery = useProductReviews(productId, 0);
   const categoryName = detailQuery.data?.categoryName;
   const setCompareCategory = useCompare((state) => state.setCategory);
+
+  const selectedVariantId =
+    selection?.productId === productId ? selection.variantId : null;
+  const requestedVariantId = new URLSearchParams(location.search ?? "").get(
+    "variantId",
+  );
+
+  const backLink = resolveProductBackLink(
+    location.state,
+    categoryName,
+    categoriesQuery.data,
+  );
 
   useEffect(() => {
     if (detailQuery.isSuccess && categoryName) {
@@ -39,11 +55,11 @@ export function ProductDetailPage() {
           Đường dẫn sản phẩm không hợp lệ.
         </p>
         <Link
-          to="/products"
+          to={backLink.to}
           className="mt-3 inline-flex items-center gap-1.5 text-xs font-medium text-primary hover:underline"
         >
           <ArrowLeft aria-hidden="true" className="size-3.5" />
-          Quay lại danh sách sản phẩm
+          {backLink.label}
         </Link>
       </div>
     );
@@ -95,11 +111,11 @@ export function ProductDetailPage() {
             Không tìm thấy sản phẩm.
           </p>
           <Link
-            to="/products"
+            to={backLink.to}
             className="mt-3 inline-flex items-center gap-1.5 text-xs font-medium text-primary hover:underline"
           >
             <ArrowLeft aria-hidden="true" className="size-3.5" />
-            Quay lại danh sách sản phẩm
+            {backLink.label}
           </Link>
         </div>
       );
@@ -124,13 +140,18 @@ export function ProductDetailPage() {
 
   const product = detailQuery.data;
   const averageRating = reviewsQuery.data?.averageRating ?? product.averageRating;
+  const matchedCategory = resolveProductCategory(
+    product.categoryName,
+    categoriesQuery.data,
+  );
 
   const variants = (product.variants ?? []).filter(
     (variant) => variant.status === "ACTIVE",
   );
 
+  const effectiveVariantId = selectedVariantId ?? requestedVariantId;
   const selectedVariant =
-    variants.find((variant) => variant.id === selectedVariantId) ?? variants[0];
+    variants.find((variant) => variant.id === effectiveVariantId) ?? variants[0];
 
   const variantImages = [...(selectedVariant?.images ?? [])]
     .sort(
@@ -156,22 +177,18 @@ export function ProductDetailPage() {
     ),
   ];
 
-  const breadcrumbText =
-    [product.brandName, product.categoryName].filter(Boolean).join(" · ") ||
-    "Sản phẩm";
-
   return (
     <PageTransition>
       <section className="space-y-6">
         <Link
-          to="/products"
+          to={backLink.to}
           className="group inline-flex items-center gap-1.5 rounded-lg px-2 py-1 text-xs font-medium text-muted-foreground transition-colors hover:bg-accent/50 hover:text-primary focus-visible:outline-2 focus-visible:outline-ring"
         >
           <ArrowLeft
             aria-hidden="true"
             className="size-3.5 transition-transform duration-200 group-hover:-translate-x-0.5"
           />
-          Quay lại danh sách sản phẩm
+          {backLink.label}
         </Link>
 
         <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.08fr)] lg:gap-8">
@@ -189,8 +206,25 @@ export function ProductDetailPage() {
 
             <div className="space-y-2.5">
               <div className="flex flex-wrap items-center justify-between gap-2">
-                <p className="inline-flex items-center rounded-md border border-border/70 bg-background/70 px-2.5 py-0.5 text-xs font-medium text-muted-foreground">
-                  {breadcrumbText}
+                <p className="inline-flex flex-wrap items-center gap-1 rounded-md border border-border/70 bg-background/70 px-2.5 py-0.5 text-xs font-medium text-muted-foreground">
+                  {product.brandName && <span>{product.brandName}</span>}
+                  {product.brandName && product.categoryName && (
+                    <span aria-hidden="true">·</span>
+                  )}
+                  {product.categoryName ? (
+                    matchedCategory ? (
+                      <Link
+                        to={`/products?categoryId=${matchedCategory.id}`}
+                        className="transition-colors hover:text-primary hover:underline focus-visible:outline-2 focus-visible:outline-ring"
+                      >
+                        {product.categoryName}
+                      </Link>
+                    ) : (
+                      <span>{product.categoryName}</span>
+                    )
+                  ) : (
+                    !product.brandName && <span>Sản phẩm</span>
+                  )}
                 </p>
 
                 {averageRating !== null && (
@@ -227,7 +261,9 @@ export function ProductDetailPage() {
               key={product.id}
               product={product}
               selectedVariantId={selectedVariant?.id ?? null}
-              onVariantChange={setSelectedVariantId}
+              onVariantChange={(variantId) =>
+                setSelection({ productId: product.id, variantId })
+              }
             />
 
             <div className="space-y-2 border-t border-border/70 pt-4">

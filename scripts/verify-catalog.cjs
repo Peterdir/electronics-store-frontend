@@ -222,10 +222,13 @@ test("Mở chi tiết sản phẩm khác danh mục cũng dọn so sánh sau khi
       useLocation: () => ({ key: "detail", hash: "" }),
       Link: ({ children }) => React.createElement("a", null, children),
     },
-    "@/features/catalog/queries": { useGetProductDetails: () => ({
-      isSuccess: ready, isPending: !ready,
-      data: ready ? { id: "2", name: "Sản phẩm", categoryName, averageRating: null } : undefined,
-    }) },
+    "@/features/catalog/queries": {
+      useGetProductDetails: () => ({
+        isSuccess: ready, isPending: !ready,
+        data: ready ? { id: "2", name: "Sản phẩm", categoryName, averageRating: null } : undefined,
+      }),
+      useGetCategories: () => ({ data: [] }),
+    },
     "@/features/catalog/components/ProductGallery": { ProductGallery: () => null },
     "@/features/catalog/components/SpecTable": { SpecTable: () => null },
     "@/features/catalog/components/ProductPurchaseOptions": { ProductPurchaseOptions: () => null },
@@ -272,7 +275,10 @@ test("Chi tiết giữ ảnh chung cùng ảnh biến thể, ưu tiên ảnh ch�
       Link: ({ children }) => React.createElement("a", null, children),
     },
     "@/features/catalog/compare.store": { useCompare: () => () => {} },
-    "@/features/catalog/queries": { useGetProductDetails: () => ({ isSuccess: true, data: product }) },
+    "@/features/catalog/queries": {
+      useGetProductDetails: () => ({ isSuccess: true, data: product }),
+      useGetCategories: () => ({ data: [] }),
+    },
     "@/features/catalog/components/ProductGallery": { ProductGallery: ({ images }) => { galleryImages = images; return null; } },
     "@/features/catalog/components/SpecTable": { SpecTable: () => null },
     "@/features/catalog/components/ProductPurchaseOptions": { ProductPurchaseOptions: () => null },
@@ -525,4 +531,140 @@ test("Bộ lọc hiện giá mặc định/giá URL bằng đồng và không c�
   }));
   assert.match(restored, /value="123\.500"/);
   assert.match(restored, /value="800\.000"/);
+});
+
+test("Điều hướng quay lại từ chi tiết sản phẩm giữ đúng danh mục và bộ lọc đã chọn", () => {
+  const load = createLoader();
+  const {
+    buildProductListReturnState,
+    parseProductReturnTo,
+    resolveProductBackLink,
+  } = load("@/features/catalog/navigation");
+  const categories = [
+    { id: "10", name: "Điện thoại", status: "ACTIVE" },
+    { id: "20", name: "Laptop", status: "ACTIVE" },
+  ];
+
+  const fromCategory = buildProductListReturnState(
+    "/products",
+    "?categoryId=10&brandId=3&page=2",
+    "Điện thoại",
+  );
+  assert.deepEqual(fromCategory, {
+    returnTo: "/products?categoryId=10&brandId=3&page=2",
+    categoryName: "Điện thoại",
+  });
+  assert.equal(buildProductListReturnState("/", ""), undefined);
+
+  assert.deepEqual(
+    resolveProductBackLink(fromCategory, "Điện thoại", categories),
+    { to: "/products?categoryId=10&brandId=3&page=2", label: "Quay lại Điện thoại" },
+  );
+
+  // Mở trực tiếp hoặc từ trang khác: vẫn quay về danh mục của sản phẩm.
+  assert.deepEqual(
+    resolveProductBackLink(null, "Laptop", categories),
+    { to: "/products?categoryId=20", label: "Quay lại Laptop" },
+  );
+
+  // Từ danh sách chung không có danh mục: quay về đúng trang danh sách chung.
+  assert.deepEqual(
+    resolveProductBackLink({ returnTo: "/products?page=3" }, "Laptop", categories),
+    { to: "/products?page=3", label: "Quay lại danh sách sản phẩm" },
+  );
+
+  // Chặn URL không hợp lệ.
+  assert.equal(parseProductReturnTo({ returnTo: "https://evil.test/products" }), null);
+  assert.equal(parseProductReturnTo({ returnTo: "//evil.test" }), null);
+  assert.equal(parseProductReturnTo({ returnTo: "/admin/products" }), null);
+});
+
+test("ProductDetailPage giữ link quay về danh mục và chọn sẵn biến thể từ query variantId", () => {
+  let receivedVariantId;
+  const load = createLoader({
+    "react-router": {
+      useParams: () => ({ id: "2" }),
+      useLocation: () => ({
+        key: "detail",
+        pathname: "/products/2",
+        search: "?variantId=12",
+        hash: "",
+        state: { returnTo: "/products?categoryId=10&page=2", categoryName: "Điện thoại" },
+      }),
+      Link: ({ to, children, ...props }) => React.createElement("a", { ...props, href: to }, children),
+    },
+    "@/features/catalog/compare.store": { useCompare: () => () => {} },
+    "@/features/catalog/queries": {
+      useGetProductDetails: () => ({
+        isSuccess: true,
+        data: {
+          id: "2",
+          name: "iPhone 16",
+          categoryName: "Điện thoại",
+          brandName: "Apple",
+          averageRating: null,
+          variants: [
+            { id: "11", status: "ACTIVE", stock: 5, price: 20000000 },
+            { id: "12", status: "ACTIVE", stock: 3, price: 22000000 },
+          ],
+        },
+      }),
+      useGetCategories: () => ({
+        data: [{ id: "10", name: "Điện thoại", status: "ACTIVE" }],
+      }),
+    },
+    "@/features/catalog/components/ProductGallery": { ProductGallery: () => null },
+    "@/features/catalog/components/SpecTable": { SpecTable: () => null },
+    "@/features/catalog/components/ProductPurchaseOptions": {
+      ProductPurchaseOptions: ({ selectedVariantId }) => {
+        receivedVariantId = selectedVariantId;
+        return null;
+      },
+    },
+    "@/features/catalog/components/CompareToggleButton": { CompareToggleButton: () => null },
+    "@/features/reviews/components/ProductReviews": { ProductReviews: () => null },
+    "@/features/reviews/publicQueries": { useProductReviews: () => ({ data: undefined }) },
+    "@/features/wishlist": { WishlistToggleButton: () => null },
+  });
+  const { ProductDetailPage } = load("@/features/catalog/pages/ProductDetailPage");
+  const html = renderToStaticMarkup(React.createElement(ProductDetailPage));
+  assert.match(html, /href="\/products\?categoryId=10&amp;page=2"/);
+  assert.match(html, /Quay lại Điện thoại/);
+  assert.match(html, /href="\/products\?categoryId=10"/);
+  assert.equal(receivedVariantId, "12");
+});
+
+test("ProductCard truyền state danh mục vào link chi tiết và không có nút Thêm vào giỏ hàng", () => {
+  const linkStates = [];
+  const load = createLoader({
+    "react-router": {
+      useLocation: () => ({ pathname: "/products", search: "?categoryId=10&page=2" }),
+      Link: ({ to, state, children, ...props }) => {
+        linkStates.push({ to, state });
+        return React.createElement("a", { ...props, href: to }, children);
+      },
+    },
+    "@/shared/motion": { SpotlightCard: ({ children, ...props }) => React.createElement("article", props, children) },
+    "@/features/catalog/components/CompareToggleButton": { CompareToggleButton: () => null },
+    "@/features/wishlist": { WishlistToggleButton: () => null },
+  });
+  const { ProductCard } = load("@/features/catalog/components/ProductCard");
+  const html = renderToStaticMarkup(React.createElement(ProductCard, {
+    product: {
+      id: "5",
+      name: "Tai nghe Pro",
+      basePrice: 1250000,
+      primaryImageUrl: "/img.jpg",
+      categoryName: "Phụ kiện",
+      brandName: "Sony",
+      averageRating: 4.8,
+      status: "ACTIVE",
+    },
+  }));
+  assert.doesNotMatch(html, /Thêm vào giỏ/);
+  assert.equal(linkStates.length >= 2, true);
+  assert.deepEqual(linkStates[0], {
+    to: "/products/5",
+    state: { returnTo: "/products?categoryId=10&page=2", categoryName: "Phụ kiện" },
+  });
 });
