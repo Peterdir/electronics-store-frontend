@@ -13,6 +13,7 @@ import type { CartResponse } from "../cart/types";
 
 export interface OrderItemResponse {
   id: ID;
+  productId?: ID | null;
   variantId: ID | null;
   productName: string;
   variantSku: string;

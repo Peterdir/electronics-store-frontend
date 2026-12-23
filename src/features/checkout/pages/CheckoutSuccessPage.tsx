@@ -9,6 +9,7 @@ import {
 } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { Link, useLocation, useParams } from "react-router";
+import { useOrderItemProductLinks } from "@/features/orders/productLinks";
 import { OrderStatusEmblem } from "@/features/payment/components/OrderStatusEmblem";
 import { formatVND } from "@/lib/format";
 import { qk } from "@/shared/api/queryKeys";
@@ -51,6 +52,9 @@ export function CheckoutSuccessPage() {
       readConfirmation(orderId, userId)
     : null;
   const confirmedOrderId = confirmation?.order.orderId;
+  const itemProductLinks = useOrderItemProductLinks(
+    confirmation?.order.items ?? [],
+  );
 
   useEffect(() => {
     return () => {
@@ -218,25 +222,37 @@ export function CheckoutSuccessPage() {
               </div>
 
               <ul className="divide-y divide-border/60">
-                {order.items.map((item) => (
-                  <li
-                    key={item.id}
-                    className="flex flex-wrap items-center justify-between gap-2 py-3 first:pt-0 last:pb-0"
-                  >
-                    <div className="min-w-0 flex-1 space-y-0.5 wrap-anywhere">
-                      <p className="text-sm font-medium text-foreground">
-                        {item.productName}
+                {order.items.map((item) => {
+                  const productHref = itemProductLinks.get(item.id);
+                  return (
+                    <li
+                      key={item.id}
+                      className="flex flex-wrap items-center justify-between gap-2 py-3 first:pt-0 last:pb-0"
+                    >
+                      <div className="min-w-0 flex-1 space-y-0.5 wrap-anywhere">
+                        {productHref ? (
+                          <Link
+                            to={productHref}
+                            className="inline-block text-sm font-medium text-foreground transition-colors hover:text-primary hover:underline focus-visible:outline-2 focus-visible:outline-ring"
+                          >
+                            {item.productName}
+                          </Link>
+                        ) : (
+                          <p className="text-sm font-medium text-foreground">
+                            {item.productName}
+                          </p>
+                        )}
+                        <p className="text-xs tabular-nums text-muted-foreground">
+                          {item.variantSku} · {item.quantity} ×{" "}
+                          {formatVND(item.unitPrice)}
+                        </p>
+                      </div>
+                      <p className="text-sm font-semibold tabular-nums text-foreground">
+                        {formatVND(item.subtotal)}
                       </p>
-                      <p className="text-xs tabular-nums text-muted-foreground">
-                        {item.variantSku} · {item.quantity} ×{" "}
-                        {formatVND(item.unitPrice)}
-                      </p>
-                    </div>
-                    <p className="text-sm font-semibold tabular-nums text-foreground">
-                      {formatVND(item.subtotal)}
-                    </p>
-                  </li>
-                ))}
+                    </li>
+                  );
+                })}
               </ul>
 
               <dl className="space-y-2 border-t border-border/70 pt-4 text-sm tabular-nums">

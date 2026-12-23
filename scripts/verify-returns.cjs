@@ -188,6 +188,58 @@ test("Order items show the existing return status and offer returns only for rem
   assert.match(html, /Đánh giá/);
 });
 
+test("Order items link to product detail page when productId is available or resolved", async (t) => {
+  const f = fixture(t);
+  const { OrderItems } = f.load("@/features/orders/components/OrderItems");
+  const item = {
+    ...f.order.items[0],
+    productId: "777",
+    variantId: "888",
+    thumbnailUrl: null,
+    unitPrice: 100_000,
+    subtotal: 200_000,
+  };
+  const html = renderToStaticMarkup(React.createElement(MemoryRouter, null,
+    React.createElement(OrderItems, {
+      items: [
+        item,
+        { ...item, id: "99", productId: null, variantId: "999", productName: "Bàn phím" },
+      ],
+      productIdsByItemId: new Map([["99", "555"]]),
+    }),
+  ));
+  assert.match(html, /href="\/products\/777\?variantId=888"/);
+  assert.match(html, /href="\/products\/555\?variantId=999"/);
+
+  const catalogMocks = {
+    getProducts: async ({ keyword }) => {
+      if (keyword === "Chuột gaming") {
+        return { items: [{ id: "101", name: "Chuột gaming" }] };
+      }
+      if (keyword === "Tai nghe trùng tên") {
+        return {
+          items: [
+            { id: "201", name: "Tai nghe trùng tên" },
+            { id: "202", name: "Tai nghe trùng tên" },
+          ],
+        };
+      }
+      return { items: [] };
+    },
+    getProductDetails: async (id) => ({
+      id,
+      variants: id === "202" ? [{ id: "3002", sku: "TN-02" }] : [{ id: "3001", sku: "TN-01" }],
+    }),
+  };
+  const catalogFixture = fixture(t);
+  catalogFixture.mocks["@/features/catalog/api"] = catalogMocks;
+  const { resolveOrderItemProductId, clearOrderItemProductLinkCache } = catalogFixture.load("@/features/orders/productLinks");
+  clearOrderItemProductLinkCache();
+  assert.equal(await resolveOrderItemProductId({ id: "1", productName: "Chuột gaming", variantId: "11", variantSku: "CG-1" }), "101");
+  assert.equal(await resolveOrderItemProductId({ id: "2", productName: "Tai nghe trùng tên", variantId: "3002", variantSku: "TN-02" }), "202");
+  assert.equal(await resolveOrderItemProductId({ id: "3", productName: "Đã xóa", variantId: null, variantSku: "NONE" }), null);
+});
+
 test("Submit blocks concurrent requests, leaves order status intact and refreshes only its account", async (t) => {
   const f = fixture(t);
   const { useCreateReturnRequest } = f.load("@/features/returns/queries");

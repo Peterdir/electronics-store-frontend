@@ -49,6 +49,7 @@ export const checkoutResponseSchema = z.object({
   createdAt: z.iso.datetime(),
   items: z.array(z.object({
     id,
+    productId: id.nullish(),
     variantId: id.nullish(),
     productName: z.string(),
     variantSku: z.string(),

@@ -7,6 +7,7 @@ export interface CancelAdminOrderRequest {
 
 export interface AdminOrderItemResponse {
   id: ID;
+  productId?: ID | null;
   variantId: ID | null;
   productName: string;
   variantSku: string | null;

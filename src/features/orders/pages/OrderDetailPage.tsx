@@ -40,14 +40,17 @@ function OrderDetailContent({
 }) {
   const delivered = isDeliveredOrderStatus(order.orderStatus);
   const pendingReviews = usePendingReviews(delivered);
-  const reviewableItemIds = new Set(
+  const orderPendingReviews =
     delivered &&
-      pendingReviews.isSuccess &&
-      pendingReviews.fetchStatus === "idle"
-      ? pendingReviews.data
-          .filter((item) => item.orderId === order.id)
-          .map((item) => item.orderItemId)
-      : [],
+    pendingReviews.isSuccess &&
+    pendingReviews.fetchStatus === "idle"
+      ? pendingReviews.data.filter((item) => item.orderId === order.id)
+      : [];
+  const reviewableItemIds = new Set(
+    orderPendingReviews.map((item) => item.orderItemId),
+  );
+  const productIdsByItemId = new Map(
+    orderPendingReviews.map((item) => [item.orderItemId, item.productId]),
   );
 
   return (
@@ -112,6 +115,7 @@ function OrderDetailContent({
         <OrderItems
           items={order.items}
           reviewableItemIds={reviewableItemIds}
+          productIdsByItemId={productIdsByItemId}
           returnOrderId={
             getReturnEligibility(order).deadline !== undefined
               ? order.id

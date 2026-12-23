@@ -33,6 +33,7 @@ export const guestOrderSchema = z.object({
   items: z.array(
     z.object({
       id,
+      productId: id.nullish(),
       variantId: id.nullable(),
       productName: z.string(),
       variantSku: z.string(),
