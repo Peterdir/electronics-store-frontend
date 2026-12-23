@@ -1,5 +1,5 @@
 import type { ID } from "@/shared/types/common";
-import type { Role, UserStatus } from "@/shared/types/enums";
+import type { AuthProvider, Role, UserStatus } from "@/shared/types/enums";
 
 export interface AdminUser {
   id: ID;
@@ -8,6 +8,7 @@ export interface AdminUser {
   phone: string | null;
   role: Role;
   status: UserStatus;
+  authProvider?: AuthProvider;
 }
 
 export interface UserFilters {

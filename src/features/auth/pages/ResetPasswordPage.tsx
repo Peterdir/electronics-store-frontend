@@ -8,7 +8,7 @@ import {
 } from "lucide-react";
 import { AnimatePresence } from "motion/react";
 import * as m from "motion/react-m";
-import { useForm, useWatch } from "react-hook-form";
+import { useForm } from "react-hook-form";
 import { Link, useNavigate, useSearchParams } from "react-router";
 import { Button } from "@/components/ui/button";
 import { ApiError } from "@/shared/api/errors";
@@ -16,7 +16,6 @@ import { useSession } from "@/shared/auth/session.store";
 import { EASE_OUT_EXPO, SPRING_SNAPPY } from "@/shared/motion/presets";
 import { AuthCardShell } from "../components/AuthCardShell";
 import { PasswordInput } from "../components/PasswordInput";
-import { PasswordStrengthMeter } from "../components/PasswordStrengthMeter";
 import { useLogout, useResetPassword } from "../queries";
 import {
   resetPasswordSchema,
@@ -36,7 +35,6 @@ function ResetPasswordContent({ token }: { token: string }) {
   const navigate = useNavigate();
   const {
     register,
-    control,
     handleSubmit,
     clearErrors,
     setError,
@@ -45,8 +43,6 @@ function ResetPasswordContent({ token }: { token: string }) {
     resolver: zodResolver(resetPasswordSchema),
     defaultValues: { newPassword: "", confirmPassword: "" },
   });
-
-  const newPasswordValue = useWatch({ control, name: "newPassword" });
 
   function onSubmit(values: ResetPasswordFormValues) {
     if (!token || reset.isPending || reset.isSuccess) return;
@@ -202,7 +198,7 @@ function ResetPasswordContent({ token }: { token: string }) {
                     autoComplete="new-password"
                     placeholder={
                       name === "newPassword"
-                        ? "Tối thiểu 8 ký tự"
+                        ? "Tối thiểu 6 ký tự"
                         : "Nhập lại mật khẩu"
                     }
                     leadingIcon={<Lock className="size-4" />}
@@ -222,8 +218,6 @@ function ResetPasswordContent({ token }: { token: string }) {
                   )}
                 </div>
               ))}
-
-              <PasswordStrengthMeter password={newPasswordValue ?? ""} />
 
               <Button
                 type="submit"

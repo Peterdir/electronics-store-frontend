@@ -1,9 +1,13 @@
 import type { ID } from "@/shared/types/common"
-import type { Role, UserStatus } from "@/shared/types/enums"
+import type { AuthProvider, Role, UserStatus } from "@/shared/types/enums"
 
 export interface LoginRequest {
     email: string
     password: string
+}
+
+export interface GoogleLoginRequest {
+    idToken: string
 }
 
 export interface RegisterRequest {
@@ -29,8 +33,12 @@ export interface ResetPasswordRequest {
 export interface UserResponse {
     id: ID
     email: string
+    fullName?: string | null
     status: UserStatus
     role: Role
+    authProvider?: AuthProvider
+    hasPassword?: boolean
+    avatarUrl?: string | null
 }
 
 export interface AuthResponse {
@@ -44,6 +52,9 @@ export interface UserProfileResponse {
     fullName: string | null
     email: string
     phone: string | null
+    authProvider?: AuthProvider
+    hasPassword?: boolean
+    avatarUrl?: string | null
 }
 
 export interface UpdateProfileRequest {
@@ -53,6 +64,11 @@ export interface UpdateProfileRequest {
 
 export interface ChangePasswordRequest {
     currentPassword: string
+    newPassword: string
+    confirmPassword: string
+}
+
+export interface SetPasswordRequest {
     newPassword: string
     confirmPassword: string
 }

@@ -1,6 +1,7 @@
 import { AlertCircle, ArrowLeft, CheckCircle2, Info } from "lucide-react";
 import { useState } from "react";
 import { Link, useParams } from "react-router";
+import { AuthProviderBadge } from "@/features/auth/components/AuthProviderBadge";
 import { ApiError } from "@/shared/api/errors";
 import { RequireRole } from "@/shared/auth/guards";
 import { PERMISSIONS } from "@/shared/auth/permissions";
@@ -131,6 +132,14 @@ function UserDetailContent({ id, snapshot }: { id: string; snapshot: UsersSessio
                   <div className="space-y-1">
                     <dt className="text-xs text-muted-foreground">Trạng thái</dt>
                     <dd><UserStatusBadge status={user.status} /></dd>
+                  </div>
+                  <div className="space-y-1">
+                    <dt className="text-xs text-muted-foreground">
+                      Phương thức đăng ký
+                    </dt>
+                    <dd>
+                      <AuthProviderBadge provider={user.authProvider} verbose />
+                    </dd>
                   </div>
                 </dl>
                 {user.id === snapshot.userId && (

@@ -8,10 +8,10 @@ export const loginSchema = z.object({
 export type LoginFormValues = z.infer<typeof loginSchema>
 
 
-export const newPasswordSchema = z.string().regex(
-    /^(?=.*[0-9])(?=.*[a-z])(?=.*[A-Z])(?=.*[@#$%^&+=]).{8,}$/,
-    "Mật khẩu cần ít nhất 8 ký tự, gồm chữ hoa, chữ thường, số và ký tự @#$%^&+=.",
-)
+export const newPasswordSchema = z
+    .string()
+    .min(6, "Mật khẩu cần tối thiểu 6 ký tự.")
+    .max(128, "Mật khẩu không được vượt quá 128 ký tự.")
 
 export const registerSchema = z.object({
     email: z.email("Email không hợp lệ."),
@@ -77,3 +77,16 @@ export const changePasswordSchema = z.object({
     },
 )
 export type ChangePasswordFormValues = z.infer<typeof changePasswordSchema>
+
+
+export const setPasswordSchema = z.object({
+    newPassword: newPasswordSchema,
+    confirmPassword: z.string().min(1, "Vui lòng xác nhận mật khẩu."),
+}).refine(
+    (values) => values.newPassword === values.confirmPassword,
+    {
+        message: "Mật khẩu xác nhận không khớp.",
+        path: ["confirmPassword"],
+    },
+)
+export type SetPasswordFormValues = z.infer<typeof setPasswordSchema>

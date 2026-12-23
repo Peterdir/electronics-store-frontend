@@ -13,6 +13,12 @@ export const UserStatus = {
 } as const;
 export type UserStatus = (typeof UserStatus)[keyof typeof UserStatus];
 
+export const AuthProvider = {
+  LOCAL: "LOCAL",
+  GOOGLE: "GOOGLE",
+} as const;
+export type AuthProvider = (typeof AuthProvider)[keyof typeof AuthProvider];
+
 export const ActiveStatus = {
   ACTIVE: "ACTIVE",
   INACTIVE: "INACTIVE",

@@ -3,6 +3,7 @@ import { Menu } from "@base-ui/react/menu"
 import { ChevronDown, Heart, LogOut, Package, UserRound, TicketPercent } from "lucide-react"
 import { useLogout, useMe } from "@/features/auth/queries"
 import { useSession } from "@/shared/auth/session.store"
+import { UserAvatar } from "./UserAvatar"
 
 export function UserMenu() {
     const user = useSession((state) => state.user)
@@ -34,14 +35,18 @@ export function UserMenu() {
     }
 
     const profile = profileQuery.data?.id === user.id ? profileQuery.data : undefined
-    const displayName = profile?.fullName?.trim() || "Người dùng"
+    const displayName =
+        profile?.fullName?.trim() || user.fullName?.trim() || "Người dùng"
+    const avatarUrl = profile?.avatarUrl ?? user.avatarUrl
 
     return (
         <Menu.Root>
             <Menu.Trigger aria-label={`Tài khoản của ${displayName}`} title={displayName} className="group flex min-h-9 items-center gap-2 rounded-xl border border-transparent px-2 py-1 text-left outline-none transition-all duration-200 hover:border-border/70 hover:bg-accent/60 focus-visible:ring-2 focus-visible:ring-ring data-[popup-open]:border-border/80 data-[popup-open]:bg-accent/70 sm:px-2.5">
-                <span aria-hidden="true" className="flex size-7 shrink-0 items-center justify-center rounded-full bg-primary/12 text-xs font-bold text-primary ring-1 ring-primary/30 transition-colors group-hover:ring-primary/50">
-                    {displayName.charAt(0).toLocaleUpperCase("vi-VN")}
-                </span>
+                <UserAvatar
+                    avatarUrl={avatarUrl}
+                    fallback={displayName.charAt(0).toLocaleUpperCase("vi-VN")}
+                    className="size-7 rounded-full text-xs ring-1 ring-primary/30 transition-colors group-hover:ring-primary/50"
+                />
                 <span className="hidden min-w-0 sm:block">
                     <span className="block text-[10px] leading-tight text-muted-foreground">Xin chào,</span>
                     <span className="block max-w-28 truncate text-xs font-semibold">{displayName}</span>

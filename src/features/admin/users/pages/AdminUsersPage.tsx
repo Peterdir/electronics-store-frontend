@@ -2,6 +2,7 @@ import { AlertCircle, ArrowUpRight, LoaderCircle, RotateCcw, Search } from "luci
 import { useEffect, useState, type SubmitEvent } from "react";
 import { Link, useSearchParams } from "react-router";
 import { Button } from "@/components/ui/button";
+import { AuthProviderBadge } from "@/features/auth/components/AuthProviderBadge";
 import { RequireRole } from "@/shared/auth/guards";
 import { PERMISSIONS } from "@/shared/auth/permissions";
 import { Pagination } from "@/shared/components/Pagination";
@@ -97,6 +98,11 @@ function UsersContent({ snapshot }: { snapshot: UsersSession }) {
           {user.role}
         </span>
       ),
+    },
+    {
+      id: "authProvider",
+      header: "Nguồn",
+      cell: (user) => <AuthProviderBadge provider={user.authProvider} />,
     },
     {
       id: "status",

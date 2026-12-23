@@ -9,6 +9,8 @@ import {
 } from "lucide-react";
 import * as m from "motion/react-m";
 import { NavLink, Outlet } from "react-router";
+import { UserAvatar } from "@/features/auth/components/UserAvatar";
+import { useMe } from "@/features/auth/queries";
 import { useSession } from "@/shared/auth/session.store";
 import { SPRING_SNAPPY } from "@/shared/motion/presets";
 
@@ -48,7 +50,17 @@ const accountLinks = [
 
 export function AccountLayout() {
   const user = useSession((state) => state.user);
-  const initial = (user?.email?.[0] ?? "U").toUpperCase();
+  const profileQuery = useMe();
+  const profile =
+    profileQuery.data?.id === user?.id ? profileQuery.data : undefined;
+  const hasPassword = profile?.hasPassword ?? user?.hasPassword ?? true;
+  const avatarUrl = profile?.avatarUrl ?? user?.avatarUrl;
+  const initial = (
+    profile?.fullName?.trim()?.[0] ??
+    user?.fullName?.trim()?.[0] ??
+    user?.email?.[0] ??
+    "U"
+  ).toLocaleUpperCase("vi-VN");
 
   return (
     <div className="grid min-w-0 gap-6 lg:grid-cols-[260px_minmax(0,1fr)]">
@@ -59,12 +71,11 @@ export function AccountLayout() {
         />
 
         <div className="mb-4 flex items-center gap-3 border-b border-border/60 pb-4">
-          <span
-            aria-hidden="true"
-            className="flex size-10 shrink-0 items-center justify-center rounded-xl border border-primary/30 bg-primary/10 text-sm font-bold text-primary shadow-[0_0_20px_-8px_color-mix(in_oklab,var(--primary)_60%,transparent)]"
-          >
-            {initial}
-          </span>
+          <UserAvatar
+            avatarUrl={avatarUrl}
+            fallback={initial}
+            className="size-10 rounded-xl border border-primary/30 text-sm shadow-[0_0_20px_-8px_color-mix(in_oklab,var(--primary)_60%,transparent)]"
+          />
           <div className="min-w-0">
             <p className="text-base font-semibold tracking-tight text-foreground">
               Tài khoản
@@ -83,6 +94,10 @@ export function AccountLayout() {
         >
           {accountLinks.map((item) => {
             const Icon = item.icon;
+            const label =
+              item.to === "/account/password" && !hasPassword
+                ? "Thiết lập mật khẩu"
+                : item.label;
             return (
               <NavLink
                 key={item.to}
@@ -110,7 +125,7 @@ export function AccountLayout() {
                       aria-hidden="true"
                       className="relative z-10 size-4 shrink-0"
                     />
-                    <span className="relative z-10">{item.label}</span>
+                    <span className="relative z-10">{label}</span>
                   </>
                 )}
               </NavLink>

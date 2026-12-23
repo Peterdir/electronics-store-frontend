@@ -1,11 +1,44 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
-import { changePassword, forgotPassword, getMyProfile, login, logout, registerAccount, resendVerification, resetPassword, updateMyProfile, verifyEmail } from "./api"
-import { useSession } from "@/shared/auth/session.store"
+import {
+    changePassword,
+    forgotPassword,
+    getMyProfile,
+    login,
+    loginWithGoogle,
+    logout,
+    registerAccount,
+    resendVerification,
+    resetPassword,
+    setPassword,
+    updateMyProfile,
+    verifyEmail,
+} from "./api"
+import { useSession, type SessionUser } from "@/shared/auth/session.store"
 import { qk } from "@/shared/api/queryKeys"
 import { isExpired } from "@/shared/auth/jwt"
 import { toast } from "sonner"
 import { startGuestCartMerge } from "../cart/mergeGuestCart"
-import type { ChangePasswordRequest, UpdateProfileRequest, UserProfileResponse } from "./types"
+import type {
+    AuthResponse,
+    ChangePasswordRequest,
+    SetPasswordRequest,
+    UpdateProfileRequest,
+    UserProfileResponse,
+} from "./types"
+
+function completeAuthSession(
+    setSession: (token: string, user?: SessionUser) => void,
+    data: AuthResponse,
+) {
+    setSession(data.accessToken, data.user);
+
+    void startGuestCartMerge(
+        data.accessToken,
+        data.user.id,
+    ).catch(() => {
+        toast.error("Không thể đồng bộ giỏ hàng. Sản phẩm guest vẫn được lưu.");
+    });
+}
 
 export function useLogin() {
     const setSession = useSession((state) => state.setSession)
@@ -14,15 +47,20 @@ export function useLogin() {
         mutationFn: login,
         retry: false,
         onSuccess: (data) => {
-            setSession(data.accessToken, data.user);
-
-            void startGuestCartMerge(
-                data.accessToken,
-                data.user.id,
-            ).catch(() => {
-                toast.error("Không thể đồng bộ giỏ hàng. Sản phẩm guest vẫn được lưu.");
-            });
+            completeAuthSession(setSession, data);
         }
+    })
+}
+
+export function useGoogleLogin() {
+    const setSession = useSession((state) => state.setSession)
+
+    return useMutation({
+        mutationFn: loginWithGoogle,
+        retry: false,
+        onSuccess: (data) => {
+            completeAuthSession(setSession, data);
+        },
     })
 }
 
@@ -85,14 +123,7 @@ export function useVerifyEmail() {
         mutationFn: verifyEmail,
         retry: false,
         onSuccess: (data) => {
-            setSession(data.accessToken, data.user);
-
-            void startGuestCartMerge(
-                data.accessToken,
-                data.user.id,
-            ).catch(() => {
-                toast.error("Không thể đồng bộ giỏ hàng. Sản phẩm guest vẫn được lưu.");
-            });
+            completeAuthSession(setSession, data);
         },
     })
 }
@@ -229,6 +260,50 @@ export function useChangePassword() {
                 variables.payload,
                 variables.token,
             )
+
+            if (!isCurrentPasswordSession(variables)) return null
+
+            return response
+        },
+    })
+}
+
+interface SetPasswordVariables {
+    payload: SetPasswordRequest
+    userId: string
+    token: string
+}
+
+export function useSetPassword() {
+    const queryClient = useQueryClient()
+
+    return useMutation({
+        retry: false,
+        networkMode: "always",
+        gcTime: 0,
+
+        mutationFn: async (variables: SetPasswordVariables) => {
+            if (!isCurrentPasswordSession(variables)) return null
+
+            const response = await setPassword(
+                variables.payload,
+                variables.token,
+            )
+
+            if (!isCurrentPasswordSession(variables)) return null
+
+            useSession.getState().patchUser?.({ hasPassword: true })
+
+            const queryKey = [...qk.me, variables.userId]
+            try {
+                await queryClient.invalidateQueries({
+                    queryKey,
+                    exact: true,
+                    refetchType: "all",
+                })
+            } catch {
+                // Giữ kết quả thành công nếu refetch nền gặp lỗi tạm thời.
+            }
 
             if (!isCurrentPasswordSession(variables)) return null
 

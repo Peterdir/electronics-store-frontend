@@ -2,7 +2,7 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import { AlertCircle, ArrowRight, LoaderCircle, Lock, Mail } from "lucide-react";
 import { AnimatePresence } from "motion/react";
 import * as m from "motion/react-m";
-import { useForm, useWatch } from "react-hook-form";
+import { useForm } from "react-hook-form";
 import { useNavigate } from "react-router";
 import { Button } from "@/components/ui/button";
 import { ApiError } from "@/shared/api/errors";
@@ -10,7 +10,6 @@ import { EASE_OUT_EXPO } from "@/shared/motion/presets";
 import { useRegister } from "../queries";
 import { registerSchema, type RegisterFormValues } from "../schemas";
 import { PasswordInput } from "./PasswordInput";
-import { PasswordStrengthMeter } from "./PasswordStrengthMeter";
 
 const fields = [
   { name: "email", label: "Email" },
@@ -24,7 +23,6 @@ export function RegisterForm() {
 
   const {
     register,
-    control,
     handleSubmit,
     setError,
     clearErrors,
@@ -39,23 +37,18 @@ export function RegisterForm() {
     },
   });
 
-  const passwordValue = useWatch({ control, name: "password" });
-
   function handleValidSubmit(values: RegisterFormValues) {
     if (registration.isPending) return;
 
     clearErrors();
 
     registration.mutate(values, {
-      onSuccess: (data) => {
+      onSuccess: () => {
         reset();
 
         navigate("/register/check-email", {
           replace: true,
-          state: {
-            email: values.email,
-            message: data.message,
-          },
+          state: { email: values.email },
         });
       },
       onError: (error) => {
@@ -153,7 +146,7 @@ export function RegisterForm() {
                   autoComplete="new-password"
                   placeholder={
                     name === "password"
-                      ? "Tối thiểu 8 ký tự"
+                      ? "Tối thiểu 6 ký tự"
                       : "Nhập lại mật khẩu"
                   }
                   leadingIcon={<Lock className="size-4" />}
@@ -172,8 +165,6 @@ export function RegisterForm() {
             </div>
           );
         })}
-
-        <PasswordStrengthMeter password={passwordValue ?? ""} />
 
         <Button
           type="submit"

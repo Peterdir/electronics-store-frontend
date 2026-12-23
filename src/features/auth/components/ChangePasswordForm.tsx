@@ -1,12 +1,14 @@
 import { zodResolver } from "@hookform/resolvers/zod";
+import { useQueryClient } from "@tanstack/react-query";
 import { AlertCircle, LoaderCircle, Lock, ShieldCheck } from "lucide-react";
 import { AnimatePresence } from "motion/react";
 import * as m from "motion/react-m";
 import { useEffect, useId, useRef } from "react";
-import { useForm, useWatch } from "react-hook-form";
+import { useForm } from "react-hook-form";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { ApiError } from "@/shared/api/errors";
+import { qk } from "@/shared/api/queryKeys";
 import { useSession } from "@/shared/auth/session.store";
 import { EASE_OUT_EXPO } from "@/shared/motion/presets";
 import { isCurrentPasswordSession, useChangePassword } from "../queries";
@@ -15,7 +17,6 @@ import {
   type ChangePasswordFormValues,
 } from "../schemas";
 import { PasswordInput } from "./PasswordInput";
-import { PasswordStrengthMeter } from "./PasswordStrengthMeter";
 
 const fields = [
   {
@@ -37,13 +38,13 @@ const fields = [
 
 export function ChangePasswordForm({ userId }: { userId: string }) {
   const id = useId();
+  const queryClient = useQueryClient();
   const mutation = useChangePassword();
   const mounted = useRef(false);
   const submitting = useRef(false);
 
   const {
     register,
-    control,
     handleSubmit,
     reset,
     clearErrors,
@@ -57,8 +58,6 @@ export function ChangePasswordForm({ userId }: { userId: string }) {
       confirmPassword: "",
     },
   });
-
-  const newPasswordValue = useWatch({ control, name: "newPassword" });
 
   useEffect(() => {
     mounted.current = true;
@@ -95,6 +94,22 @@ export function ChangePasswordForm({ userId }: { userId: string }) {
       toast.success("Đổi mật khẩu thành công.", { duration: 2000 });
     } catch (error) {
       if (!canApply()) return;
+
+      if (
+        error instanceof ApiError &&
+        error.message.includes("does not have a local password yet")
+      ) {
+        useSession.getState().patchUser({ hasPassword: false });
+        void queryClient.invalidateQueries({
+          queryKey: [...qk.me, userId],
+          exact: true,
+        });
+        setError("root.server", {
+          message:
+            "Tài khoản này chưa có mật khẩu. Vui lòng thiết lập mật khẩu trước.",
+        });
+        return;
+      }
 
       if (
         error instanceof ApiError &&
@@ -187,19 +202,18 @@ export function ChangePasswordForm({ userId }: { userId: string }) {
                 id={fieldId}
                 required
                 autoComplete={autoComplete}
+                placeholder={
+                  name === "newPassword" ? "Tối thiểu 6 ký tự" : undefined
+                }
                 leadingIcon={<Lock className="size-4" />}
                 aria-invalid={Boolean(error)}
                 aria-describedby={describedBy}
               />
 
               {name === "newPassword" && (
-                <>
-                  <p id={`${id}-help`} className="sr-only">
-                    Ít nhất 8 ký tự, gồm chữ hoa, chữ thường, số và ký tự
-                    @#$%^&amp;+=.
-                  </p>
-                  <PasswordStrengthMeter password={newPasswordValue ?? ""} />
-                </>
+                <p id={`${id}-help`} className="sr-only">
+                  Mật khẩu cần tối thiểu 6 ký tự.
+                </p>
               )}
 
               {error && (

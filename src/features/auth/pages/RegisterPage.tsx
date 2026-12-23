@@ -1,5 +1,6 @@
 import { Link } from "react-router";
 import { AuthCardShell } from "../components/AuthCardShell";
+import { GoogleSignInSection } from "../components/GoogleSignInSection";
 import { RegisterForm } from "../components/RegisterForm";
 
 export function RegisterPage() {
@@ -23,6 +24,7 @@ export function RegisterPage() {
       }
     >
       <RegisterForm />
+      <GoogleSignInSection mode="register" />
     </AuthCardShell>
   );
 }

@@ -51,7 +51,7 @@ function createLoader(mocks = {}, extraGlobals = {}) {
   return { load, localStorage, sessionStorage, win };
 }
 
-test("Auth API: cả 10 endpoint gửi đúng HTTP method, URL và header Authorization / X-Skip-Auth", async () => {
+test("Auth API: cả 12 endpoint gửi đúng HTTP method, URL và header Authorization / X-Skip-Auth", async () => {
   const { load } = createLoader({
     "@/shared/config/env": { env: { API_BASE_URL: "https://auth.test" } },
   });
@@ -67,14 +67,37 @@ test("Auth API: cả 10 endpoint gửi đúng HTTP method, URL và header Author
       method: config.method.toUpperCase(),
       url: config.url,
       params: config.params,
+      data: typeof config.data === "string" ? JSON.parse(config.data) : config.data,
       auth: config.headers.get("Authorization"),
       skip: config.headers.get("X-Skip-Auth"),
     });
-    if (config.url === "/api/auth/login" || config.url === "/api/auth/verify") {
-      return { data: { accessToken: token, user: { id: "100", email: "a@b.com", role: "CUSTOMER" } }, status: 200, headers: {}, config };
+    if (
+      config.url === "/api/auth/login" ||
+      config.url === "/api/auth/google" ||
+      config.url === "/api/auth/verify"
+    ) {
+      return {
+        data: {
+          accessToken: token,
+          tokenType: "Bearer",
+          user: {
+            id: "100",
+            email: "a@b.com",
+            fullName: "A",
+            role: "CUSTOMER",
+            status: "ACTIVE",
+            authProvider: config.url === "/api/auth/google" ? "GOOGLE" : "LOCAL",
+            hasPassword: config.url !== "/api/auth/google",
+            avatarUrl: config.url === "/api/auth/google" ? "https://lh3.googleusercontent.com/avatar" : null,
+          },
+        },
+        status: 200,
+        headers: {},
+        config,
+      };
     }
     if (config.url === "/api/users/me" && config.method === "get") {
-      return { data: { id: "100", email: "a@b.com", fullName: "A" }, status: 200, headers: {}, config };
+      return { data: { id: "100", email: "a@b.com", fullName: "A", authProvider: "GOOGLE", hasPassword: false, avatarUrl: null }, status: 200, headers: {}, config };
     }
     return { data: { message: "OK" }, status: 200, headers: {}, config };
   };
@@ -89,26 +112,37 @@ test("Auth API: cả 10 endpoint gửi đúng HTTP method, URL và header Author
   await authApi.resetPassword({ token: "reset", newPassword: "456" });
   await authApi.updateMyProfile({ fullName: "B", phone: "0901234567" }, token);
   await authApi.changePassword({ currentPassword: "123", newPassword: "456" }, token);
+  const googleRes = await authApi.loginWithGoogle({ idToken: "google-id-token" });
+  await authApi.setPassword({ newPassword: "Password@1", confirmPassword: "Password@1" }, token);
 
-  assert.equal(calls.length, 10);
+  assert.equal(calls.length, 12);
   // Public endpoints strip Authorization & X-Skip-Auth header
-  for (const idx of [0, 3, 4, 5, 6, 7]) {
+  for (const idx of [0, 3, 4, 5, 6, 7, 10]) {
     assert.equal(calls[idx].auth, undefined);
     assert.equal(calls[idx].skip, undefined);
   }
   // Protected endpoints include Bearer token
-  for (const idx of [1, 2, 8, 9]) {
+  for (const idx of [1, 2, 8, 9, 11]) {
     assert.equal(calls[idx].auth, `Bearer ${token}`);
   }
   assert.deepEqual(calls[5].params, { token: "verify-token" });
+  assert.equal(calls[10].method, "POST");
+  assert.equal(calls[10].url, "/api/auth/google");
+  assert.deepEqual(calls[10].data, { idToken: "google-id-token" });
+  assert.equal(googleRes.user.authProvider, "GOOGLE");
+  assert.equal(googleRes.user.hasPassword, false);
+  assert.equal(calls[11].method, "POST");
+  assert.equal(calls[11].url, "/api/users/set-password");
+  assert.deepEqual(calls[11].data, { newPassword: "Password@1", confirmPassword: "Password@1" });
 });
 
-test("Auth Queries: login, verifyEmail, logout, register, password reset, updateProfile, changePassword", async () => {
+test("Auth Queries: login, loginWithGoogle, verifyEmail, logout, register, password reset, updateProfile, changePassword, setPassword", async () => {
   const token = makeToken("100");
   let sessionState = {
     token: null,
     user: null,
     setSession: (t, u) => { sessionState.token = t; sessionState.user = u; },
+    patchUser: (patch) => { if (sessionState.user) sessionState.user = { ...sessionState.user, ...patch }; },
     clear: ({ reason } = {}) => { sessionState.token = null; sessionState.user = null; clearedReasons.push(reason); },
   };
   const clearedReasons = [];
@@ -133,6 +167,11 @@ test("Auth Queries: login, verifyEmail, logout, register, password reset, update
     "@/shared/auth/session.store": { useSession },
     "@/features/auth/api": {
       login: async () => ({ accessToken: token, user: { id: "100", email: "a@b.com", role: "CUSTOMER" } }),
+      loginWithGoogle: async () => ({
+        accessToken: token,
+        tokenType: "Bearer",
+        user: { id: "100", email: "g@b.com", fullName: "Google User", role: "CUSTOMER", status: "ACTIVE", authProvider: "GOOGLE", hasPassword: false, avatarUrl: "https://example.com/a.png" },
+      }),
       verifyEmail: async () => ({ accessToken: token, user: { id: "100", email: "a@b.com", role: "CUSTOMER" } }),
       getMyProfile: async () => ({ id: "100", email: "a@b.com", fullName: "A" }),
       logout: async () => { if (logoutFails) throw new Error("offline"); return { message: "bye" }; },
@@ -142,6 +181,7 @@ test("Auth Queries: login, verifyEmail, logout, register, password reset, update
       resetPassword: async () => ({ message: "reset" }),
       updateMyProfile: async () => ({ message: "profile updated" }),
       changePassword: async () => ({ message: "pw changed" }),
+      setPassword: async () => ({ message: "Password set successfully." }),
     },
     "@/features/cart/mergeGuestCart": {
       startGuestCartMerge: async () => {
@@ -209,11 +249,109 @@ test("Auth Queries: login, verifyEmail, logout, register, password reset, update
   assert.deepEqual(await pwMut.mutationFn({ payload: { currentPassword: "1", newPassword: "2" }, userId: "100", token }), { message: "pw changed" });
   assert.equal(await pwMut.mutationFn({ payload: {}, userId: "999", token }), null);
 
+  // useGoogleLogin success sets Google session & triggers guest cart merge
+  const googleMut = q.useGoogleLogin();
+  const googleRes = await googleMut.mutationFn({ idToken: "gid-token" });
+  googleMut.onSuccess(googleRes);
+  await new Promise((resolve) => setImmediate(resolve));
+  assert.equal(sessionState.user.authProvider, "GOOGLE");
+  assert.equal(sessionState.user.hasPassword, false);
+
+  // useSetPassword patches hasPassword & invalidates me cache; ignores stale session
+  refetchFails = false;
+  const setPwMut = q.useSetPassword();
+  assert.deepEqual(
+    await setPwMut.mutationFn({ payload: { newPassword: "Password@1", confirmPassword: "Password@1" }, userId: "100", token }),
+    { message: "Password set successfully." },
+  );
+  assert.equal(sessionState.user.hasPassword, true);
+  assert.equal(await setPwMut.mutationFn({ payload: {}, userId: "999", token }), null);
+
   // Simple mutation hooks
   assert.equal((await q.useRegister().mutationFn({})).message, "registered");
   assert.equal((await q.useResendVerification().mutationFn("a@b.com")).message, "resent");
   assert.equal((await q.useForgotPassword().mutationFn({})).message, "sent");
   assert.equal((await q.useResetPassword().mutationFn({})).message, "reset");
+});
+
+test("Google Auth helpers: errors, setPasswordSchema và Google Identity subscription", () => {
+  const { load } = createLoader();
+  const { ApiError } = load("@/shared/api/errors");
+  const authErrors = load("@/features/auth/errors");
+  const schemas = load("@/features/auth/schemas");
+  const gsi = load("@/features/auth/googleIdentity");
+
+  // Error translation for login & Google login
+  assert.match(
+    authErrors.getLoginErrorMessage(new ApiError(400, "This account uses Google Sign-In. Please sign in with Google or reset your password.")),
+    /đăng nhập Google/,
+  );
+  assert.match(
+    authErrors.getGoogleLoginErrorMessage(new ApiError(400, "Google Sign-In is only available for customer accounts.")),
+    /tài khoản khách hàng/,
+  );
+  assert.match(
+    authErrors.getGoogleLoginErrorMessage(new ApiError(400, "This account has been locked. Please contact support")),
+    /đã bị khóa/,
+  );
+  assert.match(
+    authErrors.getGoogleLoginErrorMessage(new ApiError(400, "This email is already linked to another Google account.")),
+    /tài khoản Google khác/,
+  );
+  assert.match(
+    authErrors.getGoogleLoginErrorMessage(new ApiError(400, "Google account email is not verified.")),
+    /chưa được xác thực/,
+  );
+  assert.match(
+    authErrors.getGoogleLoginErrorMessage(new ApiError(400, "Invalid or expired Google ID token.")),
+    /không hợp lệ hoặc đã hết hạn/,
+  );
+  assert.match(
+    authErrors.getSetPasswordErrorMessage(new ApiError(400, "Password is already set. Please use change password instead.")),
+    /đã có mật khẩu/,
+  );
+
+  // setPasswordSchema validation
+  assert.equal(schemas.setPasswordSchema.safeParse({ newPassword: "Password@1", confirmPassword: "Password@1" }).success, true);
+  assert.equal(schemas.setPasswordSchema.safeParse({ newPassword: "123456", confirmPassword: "123456" }).success, true);
+  assert.equal(schemas.setPasswordSchema.safeParse({ newPassword: "Password@1", confirmPassword: "Password@2" }).success, false);
+  assert.equal(schemas.setPasswordSchema.safeParse({ newPassword: "12345", confirmPassword: "12345" }).success, false);
+
+  // Google Identity width clamping & single initialize per clientId
+  assert.equal(gsi.clampGoogleButtonWidth(120), 200);
+  assert.equal(gsi.clampGoogleButtonWidth(342.4), 342);
+  assert.equal(gsi.clampGoogleButtonWidth(600), 400);
+  assert.equal(gsi.clampGoogleButtonWidth(NaN), 320);
+
+  gsi.resetGoogleIdentityStateForTests();
+  let initCalls = 0;
+  let capturedCallback = null;
+  const mockGoogleId = {
+    initialize: (cfg) => { initCalls++; capturedCallback = cfg.callback; },
+    renderButton: () => {},
+  };
+  const receivedA = [];
+  const receivedB = [];
+  const unsubA = gsi.subscribeGoogleCredential(mockGoogleId, "client-1", (t) => receivedA.push(t));
+  capturedCallback({ credential: "  tok-1  " });
+  capturedCallback({ credential: "   " });
+  assert.deepEqual(receivedA, ["tok-1"]);
+
+  // Second subscription with same clientId swaps callback without re-initializing GIS
+  const unsubB = gsi.subscribeGoogleCredential(mockGoogleId, "client-1", (t) => receivedB.push(t));
+  assert.equal(initCalls, 1);
+  capturedCallback({ credential: "tok-2" });
+  assert.deepEqual(receivedA, ["tok-1"]);
+  assert.deepEqual(receivedB, ["tok-2"]);
+
+  // Old unsubscribe does not clear newer subscriber; current unsubscribe clears it
+  unsubA();
+  capturedCallback({ credential: "tok-3" });
+  assert.deepEqual(receivedB, ["tok-2", "tok-3"]);
+  unsubB();
+  capturedCallback({ credential: "tok-4" });
+  assert.deepEqual(receivedB, ["tok-2", "tok-3"]);
+  gsi.resetGoogleIdentityStateForTests();
 });
 
 test("SessionLifecycle: warning/expiration timers, malformed token, cross-tab storage event và cleanup", async () => {

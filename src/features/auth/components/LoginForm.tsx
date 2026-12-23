@@ -5,37 +5,12 @@ import * as m from "motion/react-m";
 import { useForm } from "react-hook-form";
 import { Link } from "react-router";
 import { Button } from "@/components/ui/button";
+import { getLoginErrorMessage } from "@/features/auth/errors";
 import { useLogin } from "@/features/auth/queries";
 import { loginSchema, type LoginFormValues } from "@/features/auth/schemas";
 import { ApiError } from "@/shared/api/errors";
 import { EASE_OUT_EXPO } from "@/shared/motion/presets";
 import { PasswordInput } from "./PasswordInput";
-
-function getLoginErrorMessage(error: Error): string {
-  if (error instanceof ApiError) {
-    if (error.message.includes("not verified yet")) {
-      return "Tài khoản chưa xác thực. Vui lòng kiểm tra email.";
-    }
-
-    if (error.message.includes("locked")) {
-      return "Tài khoản đã bị khóa. Vui lòng liên hệ hỗ trợ.";
-    }
-
-    if (
-      error.status === 401 ||
-      error.status === 404 ||
-      (error.status === 400 && !error.isValidation)
-    ) {
-      return "Email hoặc mật khẩu không đúng.";
-    }
-
-    if (error.status === 0) {
-      return "Không thể kết nối máy chủ. Vui lòng kiểm tra kết nối mạng và thử lại.";
-    }
-  }
-
-  return "Đăng nhập thất bại. Vui lòng thử lại sau.";
-}
 
 export function LoginForm() {
   const loginMutation = useLogin();

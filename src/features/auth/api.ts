@@ -1,5 +1,16 @@
 import { api } from "@/shared/api/client";
-import type { AuthResponse, ChangePasswordRequest, ForgotPasswordRequest, LoginRequest, RegisterRequest, ResetPasswordRequest, UpdateProfileRequest, UserProfileResponse } from "./types";
+import type {
+    AuthResponse,
+    ChangePasswordRequest,
+    ForgotPasswordRequest,
+    GoogleLoginRequest,
+    LoginRequest,
+    RegisterRequest,
+    ResetPasswordRequest,
+    SetPasswordRequest,
+    UpdateProfileRequest,
+    UserProfileResponse,
+} from "./types";
 import type { MessageResponse } from "@/shared/types/common"
 
 // LOGIN
@@ -8,6 +19,23 @@ export async function login(
 ): Promise<AuthResponse> {
     const response = await api.post<AuthResponse>(
         "/api/auth/login",
+        payload,
+        {
+            headers: {
+                "X-Skip-Auth": "1",
+            },
+        },
+    )
+
+    return response.data;
+}
+
+// GOOGLE LOGIN
+export async function loginWithGoogle(
+    payload: GoogleLoginRequest,
+): Promise<AuthResponse> {
+    const response = await api.post<AuthResponse>(
+        "/api/auth/google",
         payload,
         {
             headers: {
@@ -155,6 +183,24 @@ export async function changePassword(
 ): Promise<MessageResponse> {
     const response = await api.post<MessageResponse>(
         "/api/users/change-password",
+        payload,
+        {
+            meta: {
+                authToken: token,
+                noPublicRetry: true,
+            },
+        },
+    )
+
+    return response.data
+}
+
+export async function setPassword(
+    payload: SetPasswordRequest,
+    token: string,
+): Promise<MessageResponse> {
+    const response = await api.post<MessageResponse>(
+        "/api/users/set-password",
         payload,
         {
             meta: {

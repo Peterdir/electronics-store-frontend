@@ -1,6 +1,7 @@
 import {
   AlertCircle,
   ArrowRight,
+  KeyRound,
   LoaderCircle,
   RefreshCw,
   User,
@@ -12,16 +13,30 @@ import { isExpired } from "@/shared/auth/jwt";
 import { useSession } from "@/shared/auth/session.store";
 import { PageTransition } from "@/shared/motion/PageTransition";
 import { SkeletonBlock } from "@/shared/motion/SkeletonShimmer";
+import { AuthProviderBadge } from "../components/AuthProviderBadge";
 import { ProfileForm } from "../components/ProfileForm";
+import { UserAvatar } from "../components/UserAvatar";
 
 export function ProfilePage() {
   const token = useSession((state) => state.token);
-  const userId = useSession((state) => state.user?.id);
+  const sessionUser = useSession((state) => state.user);
+  const userId = sessionUser?.id;
   const profileQuery = useMe();
 
   const hasSession = Boolean(userId && token && !isExpired(token));
   const profile =
     profileQuery.data?.id === userId ? profileQuery.data : undefined;
+  const avatarUrl = profile?.avatarUrl ?? sessionUser?.avatarUrl;
+  const authProvider = profile?.authProvider ?? sessionUser?.authProvider;
+  const fallbackInitial = (
+    profile?.fullName?.trim() ||
+    sessionUser?.fullName?.trim() ||
+    profile?.email ||
+    sessionUser?.email ||
+    "U"
+  )
+    .charAt(0)
+    .toLocaleUpperCase("vi-VN");
 
   return (
     <PageTransition>
@@ -32,16 +47,29 @@ export function ProfilePage() {
         />
 
         <div className="flex items-start gap-3.5 border-b border-border/60 pb-5">
-          <span
-            aria-hidden="true"
-            className="flex size-11 shrink-0 items-center justify-center rounded-xl border border-primary/30 bg-primary/10 text-primary shadow-[0_0_24px_-8px_color-mix(in_oklab,var(--primary)_60%,transparent)]"
-          >
-            <User className="size-5" />
-          </span>
-          <div className="space-y-1">
-            <h1 className="text-2xl font-bold tracking-tight text-foreground">
-              Hồ sơ tài khoản
-            </h1>
+          {avatarUrl ? (
+            <UserAvatar
+              avatarUrl={avatarUrl}
+              fallback={fallbackInitial}
+              className="size-11 rounded-xl border border-primary/30 text-sm shadow-[0_0_24px_-8px_color-mix(in_oklab,var(--primary)_60%,transparent)]"
+            />
+          ) : (
+            <span
+              aria-hidden="true"
+              className="flex size-11 shrink-0 items-center justify-center rounded-xl border border-primary/30 bg-primary/10 text-primary shadow-[0_0_24px_-8px_color-mix(in_oklab,var(--primary)_60%,transparent)]"
+            >
+              <User className="size-5" />
+            </span>
+          )}
+          <div className="min-w-0 flex-1 space-y-1">
+            <div className="flex flex-wrap items-center gap-2">
+              <h1 className="text-2xl font-bold tracking-tight text-foreground">
+                Hồ sơ tài khoản
+              </h1>
+              {authProvider && (
+                <AuthProviderBadge provider={authProvider} verbose />
+              )}
+            </div>
             <p className="text-sm text-muted-foreground">
               Quản lý thông tin liên hệ và định danh tài khoản của bạn.
             </p>
@@ -120,15 +148,48 @@ export function ProfilePage() {
         )}
 
         {hasSession && profile && (
-          <ProfileForm
-            key={profile.id}
-            profile={profile}
-            onReloadProfile={async () => {
-              const result = await profileQuery.refetch({ throwOnError: true });
-              if (!result.data) throw new Error("Chưa tải được hồ sơ.");
-              return result.data;
-            }}
-          />
+          <>
+            <ProfileForm
+              key={profile.id}
+              profile={profile}
+              onReloadProfile={async () => {
+                const result = await profileQuery.refetch({
+                  throwOnError: true,
+                });
+                if (!result.data) throw new Error("Chưa tải được hồ sơ.");
+                return result.data;
+              }}
+            />
+
+            {profile.hasPassword === false && (
+              <div className="mt-6 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-primary/25 bg-primary/8 p-4">
+                <div className="flex items-start gap-3">
+                  <span
+                    aria-hidden="true"
+                    className="mt-0.5 flex size-8 shrink-0 items-center justify-center rounded-lg border border-primary/30 bg-primary/12 text-primary"
+                  >
+                    <KeyRound className="size-4" />
+                  </span>
+                  <div className="space-y-0.5">
+                    <p className="text-sm font-semibold text-foreground">
+                      Tài khoản chưa có mật khẩu
+                    </p>
+                    <p className="text-xs leading-5 text-muted-foreground">
+                      Thiết lập mật khẩu để đăng nhập bằng cả email và Google.
+                    </p>
+                  </div>
+                </div>
+
+                <Link
+                  to="/account/password"
+                  className="inline-flex min-h-9 shrink-0 items-center gap-1.5 rounded-xl border border-primary/35 bg-background/70 px-3.5 text-xs font-semibold text-primary transition-colors hover:bg-primary/15 focus-visible:outline-2 focus-visible:outline-ring"
+                >
+                  <span>Thiết lập mật khẩu</span>
+                  <ArrowRight aria-hidden="true" className="size-3.5" />
+                </Link>
+              </div>
+            )}
+          </>
         )}
       </section>
     </PageTransition>

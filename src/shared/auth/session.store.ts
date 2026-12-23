@@ -5,7 +5,7 @@ import {
 } from "zustand/middleware";
 import { queryClient } from "../api/queryClient";
 import type { ID } from "../types/common";
-import type { Role as RoleValue, UserStatus } from "../types/enums";
+import type { AuthProvider, Role as RoleValue, UserStatus } from "../types/enums";
 import { Role } from "../types/enums";
 import { decodeJwt } from "./jwt";
 import { authEvents } from "./auth.events";
@@ -16,6 +16,10 @@ export interface SessionUser {
     email: string;
     role: Role;
     status?: UserStatus;
+    fullName?: string | null;
+    authProvider?: AuthProvider;
+    hasPassword?: boolean;
+    avatarUrl?: string | null;
 }
 
 interface SessionState {
@@ -23,6 +27,7 @@ interface SessionState {
     user: SessionUser | null;
     setSession: (token: string, user?: SessionUser) => void;
     setToken: (token: string) => void;
+    patchUser: (patch: Partial<SessionUser>) => void;
     clear: (options?: { reason?: "logout" | "expired" | "locked"}) => void;
 }
 
@@ -67,6 +72,17 @@ export const useSession = create<SessionState>()(
 
       setToken: (token) => {
         set({ token });
+      },
+
+      patchUser: (patch) => {
+        const currentUser = get().user;
+        if (!currentUser) return;
+        set({
+          user: {
+            ...currentUser,
+            ...patch,
+          },
+        });
       },
 
       clear: (options) => {
