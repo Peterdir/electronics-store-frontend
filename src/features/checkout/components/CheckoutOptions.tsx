@@ -1,5 +1,6 @@
 import { Select } from "@base-ui/react/select";
 import {
+  AlertCircle,
   Banknote,
   Check,
   CheckCircle2,
@@ -13,6 +14,7 @@ import {
 import { AnimatePresence } from "motion/react";
 import * as m from "motion/react-m";
 import { useId } from "react";
+import type { CouponPreviewResult } from "@/features/coupons/types";
 import { formatVND } from "@/lib/format";
 import {
   EASE_OUT_EXPO,
@@ -223,11 +225,53 @@ export function PaymentMethodSelector({
 interface CouponInputProps {
   value: string;
   onChange: (value: string) => void;
+  preview?: CouponPreviewResult;
 }
 
-export function CouponInput({ value, onChange }: CouponInputProps) {
+export function CouponInput({ value, onChange, preview }: CouponInputProps) {
   const id = useId();
   const hasCoupon = value.trim().length > 0;
+  const status = preview?.status ?? (hasCoupon ? "unverified" : "none");
+
+  const statusBadge =
+    status === "applied" && preview?.status === "applied"
+      ? {
+          key: "coupon-applied",
+          className:
+            "border-emerald-500/35 bg-emerald-500/12 text-emerald-400",
+          icon: <Check aria-hidden="true" className="size-3" />,
+          label: `Giảm ${formatVND(preview.discountAmount)}`,
+        }
+      : status === "min-order-not-met" || status === "unavailable"
+        ? {
+            key: "coupon-ineligible",
+            className: "border-amber-500/35 bg-amber-500/12 text-amber-400",
+            icon: <AlertCircle aria-hidden="true" className="size-3" />,
+            label: "Chưa đủ điều kiện",
+          }
+        : hasCoupon
+          ? {
+              key: "coupon-ready",
+              className: "border-primary/30 bg-primary/10 text-primary",
+              icon: <Check aria-hidden="true" className="size-3" />,
+              label:
+                status === "loading" ? "Đang kiểm tra…" : "Sẽ kiểm tra khi đặt",
+            }
+          : null;
+
+  const helperText =
+    preview && preview.status !== "none" && preview.status !== "loading"
+      ? preview.message
+      : status === "loading"
+        ? "Đang kiểm tra thông tin mã giảm giá…"
+        : "Nhập hoặc chọn mã giảm giá để xem số tiền được giảm ngay trong tổng tạm tính.";
+
+  const helperClassName =
+    status === "applied"
+      ? "text-xs font-medium leading-5 text-emerald-400"
+      : status === "min-order-not-met" || status === "unavailable"
+        ? "text-xs font-medium leading-5 text-amber-400"
+        : "text-xs leading-5 text-muted-foreground";
 
   return (
     <div className="space-y-2">
@@ -236,18 +280,18 @@ export function CouponInput({ value, onChange }: CouponInputProps) {
           Mã giảm giá
         </label>
 
-        <AnimatePresence>
-          {hasCoupon && (
+        <AnimatePresence mode="wait">
+          {statusBadge && (
             <m.span
-              key="coupon-ready"
+              key={statusBadge.key}
               initial={{ opacity: 0, scale: 0.9 }}
               animate={{ opacity: 1, scale: 1 }}
               exit={{ opacity: 0, scale: 0.9 }}
               transition={{ duration: 0.16, ease: EASE_OUT_EXPO }}
-              className="inline-flex items-center gap-1 rounded-md border border-primary/30 bg-primary/10 px-2 py-0.5 text-[11px] font-medium text-primary"
+              className={`inline-flex items-center gap-1 rounded-md border px-2 py-0.5 text-[11px] font-medium tabular-nums ${statusBadge.className}`}
             >
-              <Check aria-hidden="true" className="size-3" />
-              Sẽ áp dụng khi đặt
+              {statusBadge.icon}
+              {statusBadge.label}
             </m.span>
           )}
         </AnimatePresence>
@@ -281,9 +325,17 @@ export function CouponInput({ value, onChange }: CouponInputProps) {
         )}
       </div>
 
-      <p id={`${id}-help`} className="text-xs leading-5 text-muted-foreground">
-        Mã sẽ được kiểm tra và áp dụng khi đặt hàng. Tổng tạm tính chưa bao gồm
-        giảm giá.
+      <p
+        id={`${id}-help`}
+        role={
+          status === "min-order-not-met" || status === "unavailable"
+            ? "status"
+            : undefined
+        }
+        aria-live="polite"
+        className={helperClassName}
+      >
+        {helperText}
       </p>
     </div>
   );

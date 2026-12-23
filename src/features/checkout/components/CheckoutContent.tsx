@@ -39,6 +39,14 @@ import {
 } from "./CheckoutOptions";
 import { OrderSummaryPanel } from "./OrderSummaryPanel";
 import { CollectedCouponPicker } from "@/features/coupons/components/CollectedCouponPicker";
+import {
+  useAvailableCoupons,
+  useCollectedCoupons,
+} from "@/features/coupons/queries";
+import {
+  previewCouponDiscount,
+  type CustomerCoupon,
+} from "@/features/coupons/types";
 
 interface Props {
   userId: ID | null;
@@ -91,6 +99,38 @@ export function CheckoutContent({
     PaymentMethod.COD,
   );
   const [couponCode, setCouponCode] = useState("");
+  const [couponClock, setCouponClock] = useState(Date.now);
+
+  useEffect(() => {
+    const timer = window.setInterval(() => setCouponClock(Date.now()), 30_000);
+    return () => window.clearInterval(timer);
+  }, []);
+
+  const collectedCouponsQuery = useCollectedCoupons();
+  const availableCouponsQuery = useAvailableCoupons();
+
+  const knownCoupons = (() => {
+    const byCode = new Map<string, CustomerCoupon>();
+    for (const coupon of collectedCouponsQuery.data ?? []) {
+      byCode.set(coupon.code.trim().toLocaleUpperCase("en-US"), coupon);
+    }
+    for (const coupon of availableCouponsQuery.data ?? []) {
+      const key = coupon.code.trim().toLocaleUpperCase("en-US");
+      if (!byCode.has(key)) byCode.set(key, coupon);
+    }
+    return [...byCode.values()];
+  })();
+
+  const couponPreview = previewCouponDiscount(
+    couponCode,
+    subtotal,
+    knownCoupons,
+    {
+      now: couponClock,
+      isLoading:
+        collectedCouponsQuery.isLoading || availableCouponsQuery.isLoading,
+    },
+  );
 
   const shippingFee = shippingOptions[shippingMethod].fee;
 
@@ -156,7 +196,8 @@ export function CheckoutContent({
         address: addressFields,
         shippingMethod,
         paymentMethod,
-        couponCode,
+        couponCode:
+          couponPreview.status === "applied" ? couponPreview.code : couponCode,
         contactEmail: emailResult.data ?? "",
         isGuest: userId === null,
       });
@@ -576,7 +617,11 @@ export function CheckoutContent({
               </div>
 
               <div className="space-y-4 border-t border-border/60 pt-5">
-                <CouponInput value={couponCode} onChange={setCouponCode} />
+                <CouponInput
+                  value={couponCode}
+                  onChange={setCouponCode}
+                  preview={couponPreview}
+                />
                 <CollectedCouponPicker subtotal={subtotal} value={couponCode} onChange={setCouponCode} />
               </div>
             </section>
@@ -587,7 +632,16 @@ export function CheckoutContent({
               {children}
             </div>
 
-            <OrderSummaryPanel subtotal={subtotal} shippingFee={shippingFee} />
+            <OrderSummaryPanel
+              subtotal={subtotal}
+              shippingFee={shippingFee}
+              discountAmount={couponPreview.discountAmount}
+              couponCode={
+                couponPreview.status === "applied"
+                  ? couponPreview.code
+                  : undefined
+              }
+            />
 
             <div className="space-y-3">
               {submitError && (

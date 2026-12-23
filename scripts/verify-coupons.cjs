@@ -132,3 +132,70 @@ test('Coupon notices are visible only to the account and token that created them
   state = { user: null, token: null };
   assert.doesNotMatch(render(), /Đã lưu mã vào tài khoản của bạn/);
 });
+
+test('Coupon discount preview recalculates percentage/fixed discounts and enforces eligibility rules', () => {
+  const { calculateCouponDiscount, previewCouponDiscount } = loader()('@/features/coupons/types');
+  const fixedCoupon = {
+    ...coupon,
+    id: '1850000000000009002',
+    code: 'GIAM50K',
+    discountType: 'FIXED_AMOUNT',
+    discountValue: 50000,
+    minOrderValue: 100000,
+  };
+  const expiredCoupon = { ...coupon, id: '1850000000000009003', code: 'EXPIRED', available: false };
+  const allCoupons = [coupon, fixedCoupon, expiredCoupon];
+
+  assert.equal(calculateCouponDiscount(coupon, 500000), 50000);
+  assert.equal(calculateCouponDiscount(fixedCoupon, 30000), 30000);
+  assert.equal(calculateCouponDiscount(fixedCoupon, 0), 0);
+
+  assert.equal(previewCouponDiscount('', 500000, allCoupons).status, 'none');
+
+  const appliedPercent = previewCouponDiscount(' save10 ', 500000, allCoupons);
+  assert.equal(appliedPercent.status, 'applied');
+  assert.equal(appliedPercent.code, 'SAVE10');
+  assert.equal(appliedPercent.discountAmount, 50000);
+
+  const appliedFixed = previewCouponDiscount('GIAM50K', 250000, allCoupons);
+  assert.equal(appliedFixed.status, 'applied');
+  assert.equal(appliedFixed.discountAmount, 50000);
+
+  const minNotMet = previewCouponDiscount('SAVE10', 150000, allCoupons);
+  assert.equal(minNotMet.status, 'min-order-not-met');
+  assert.equal(minNotMet.discountAmount, 0);
+
+  const unavailable = previewCouponDiscount('EXPIRED', 500000, allCoupons);
+  assert.equal(unavailable.status, 'unavailable');
+  assert.equal(unavailable.discountAmount, 0);
+
+  const unverified = previewCouponDiscount('SECRET99', 500000, allCoupons);
+  assert.equal(unverified.status, 'unverified');
+  assert.equal(unverified.discountAmount, 0);
+
+  const loading = previewCouponDiscount('SECRET99', 500000, allCoupons, { isLoading: true });
+  assert.equal(loading.status, 'loading');
+  assert.equal(loading.discountAmount, 0);
+});
+
+test('OrderSummaryPanel subtracts coupon discount and updates estimated total immediately', () => {
+  const { OrderSummaryPanel } = loader()('@/features/checkout/components/OrderSummaryPanel');
+  const withoutDiscount = renderToStaticMarkup(
+    React.createElement(OrderSummaryPanel, { subtotal: 500000, shippingFee: 30000 }),
+  );
+  assert.match(withoutDiscount, /530\.000/);
+  assert.doesNotMatch(withoutDiscount, /Giảm giá/);
+
+  const withDiscount = renderToStaticMarkup(
+    React.createElement(OrderSummaryPanel, {
+      subtotal: 500000,
+      shippingFee: 30000,
+      discountAmount: 50000,
+      couponCode: 'SAVE10',
+    }),
+  );
+  assert.match(withDiscount, /Giảm giá \(SAVE10\)/);
+  assert.match(withDiscount, /50\.000/);
+  assert.match(withDiscount, /480\.000/);
+  assert.match(withDiscount, /530\.000/);
+});

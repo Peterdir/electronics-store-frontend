@@ -5,10 +5,19 @@ import { AnimatedNumber } from "@/shared/motion/AnimatedNumber";
 interface Props {
   subtotal: number;
   shippingFee: number;
+  discountAmount?: number;
+  couponCode?: string;
 }
 
-export function OrderSummaryPanel({ subtotal, shippingFee }: Props) {
-  const estimatedTotal = subtotal + shippingFee;
+export function OrderSummaryPanel({
+  subtotal,
+  shippingFee,
+  discountAmount = 0,
+  couponCode,
+}: Props) {
+  const appliedDiscount = Math.min(Math.max(0, discountAmount), subtotal);
+  const totalBeforeDiscount = subtotal + shippingFee;
+  const estimatedTotal = Math.max(0, subtotal - appliedDiscount) + shippingFee;
 
   return (
     <section className="surface-elevated relative space-y-4 overflow-hidden rounded-2xl border border-border/80 p-5">
@@ -34,13 +43,33 @@ export function OrderSummaryPanel({ subtotal, shippingFee }: Props) {
           </dd>
         </div>
 
+        {appliedDiscount > 0 && (
+          <div className="flex flex-wrap items-center justify-between gap-4">
+            <dt className="wrap-anywhere text-muted-foreground">
+              Giảm giá{couponCode ? ` (${couponCode})` : ""}
+            </dt>
+            <dd className="font-semibold text-emerald-400">
+              −<AnimatedNumber value={appliedDiscount} format={formatVND} />
+            </dd>
+          </div>
+        )}
+
         <div className="flex items-baseline justify-between gap-4 border-t border-border/70 pt-3">
           <dt className="font-semibold text-foreground">Tổng tạm tính</dt>
           <dd
-            className="text-xl font-bold text-primary"
+            className="text-right"
             aria-live="polite"
           >
-            <AnimatedNumber value={estimatedTotal} format={formatVND} />
+            {appliedDiscount > 0 && (
+              <span className="mr-2 text-xs font-medium text-muted-foreground line-through">
+                {formatVND(totalBeforeDiscount)}
+              </span>
+            )}
+            <AnimatedNumber
+              value={estimatedTotal}
+              format={formatVND}
+              className="text-xl font-bold text-primary"
+            />
           </dd>
         </div>
       </dl>
@@ -51,8 +80,9 @@ export function OrderSummaryPanel({ subtotal, shippingFee }: Props) {
           className="mt-0.5 size-3.5 shrink-0 text-primary"
         />
         <span>
-          Giá, tồn kho và mã giảm giá sẽ được backend kiểm tra khi đặt hàng. Số
-          tiền xác nhận lấy từ kết quả tạo đơn.
+          {appliedDiscount > 0
+            ? "Tổng tạm tính đã bao gồm ưu đãi dự kiến từ mã giảm giá. Giá, tồn kho và mã giảm giá sẽ được hệ thống xác nhận lại khi đặt hàng."
+            : "Giá, tồn kho và mã giảm giá sẽ được hệ thống kiểm tra khi đặt hàng. Số tiền xác nhận lấy từ kết quả tạo đơn."}
         </span>
       </p>
     </section>

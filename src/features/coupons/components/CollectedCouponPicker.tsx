@@ -13,7 +13,12 @@ export function CollectedCouponPicker({ subtotal, value, onChange }: { subtotal:
   useEffect(() => { const timer = window.setInterval(() => setNow(Date.now()), 30_000); return () => window.clearInterval(timer); }, []);
   if (!user) return <Link to="/coupons" className="text-sm text-primary hover:underline">Khám phá mã giảm giá</Link>;
   const coupons = query.data ?? [];
-  const selected = coupons.find(coupon => coupon.code === value && canUseCoupon(coupon, subtotal, now));
+  const normalizedValue = value.trim().toLocaleUpperCase("en-US");
+  const selected = coupons.find(
+    (coupon) =>
+      coupon.code.trim().toLocaleUpperCase("en-US") === normalizedValue &&
+      canUseCoupon(coupon, subtotal, now),
+  );
   return <div className="space-y-2 text-sm">
     <label htmlFor={id} className="block font-medium">Chọn mã đã thu thập</label>
     {query.isPending && <p role="status">Đang tải mã đã lưu…</p>}
