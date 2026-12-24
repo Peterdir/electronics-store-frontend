@@ -22,6 +22,24 @@ export function canCancelAdminOrder(status: OrderStatus) {
   return status === "PENDING" || status === "PROCESSING";
 }
 
+export function getFulfillmentPaymentError(
+  order: Pick<OrderDetailAdminResponse, "paymentMethod" | "paymentStatus">,
+  nextStatus: FulfillmentStatus,
+): string | null {
+  if (order.paymentStatus === "PAID") return null;
+  if (order.paymentStatus === "PENDING_REFUND" || order.paymentStatus === "REFUNDED") {
+    return "Không thể cập nhật trạng thái xử lý/giao hàng cho đơn đang chờ hoàn tiền hoặc đã hoàn tiền.";
+  }
+  if (order.paymentMethod === "COD" && order.paymentStatus === "UNPAID") return null;
+  if (
+    order.paymentMethod === "VNPAY" &&
+    (nextStatus === "PROCESSING" || nextStatus === "SHIPPED" || nextStatus === "DELIVERED")
+  ) {
+    return "Đơn VNPay chưa được xác nhận thanh toán. Vui lòng kiểm tra giao dịch trước khi xử lý hoặc giao hàng.";
+  }
+  return null;
+}
+
 export function getDeliveryPaymentError(
   order: Pick<OrderDetailAdminResponse, "paymentMethod" | "paymentStatus">,
 ): string | null {

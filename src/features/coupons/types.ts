@@ -11,6 +11,8 @@ export const customerCouponSchema = z.object({
   startDate: z.string().nullable(),
   endDate: z.string().nullable(),
   available: z.boolean(),
+  usedByCurrentUser: z.boolean().optional(),
+  usageLimitPerUser: z.number().int().nonnegative().nullish(),
   remainingUses: z.number().int().nonnegative().nullable(),
   collectedAt: z.string().nullable(),
 });
@@ -19,6 +21,7 @@ export type CustomerCoupon = z.infer<typeof customerCouponSchema>;
 
 export function isCouponAvailable(coupon: CustomerCoupon, now = Date.now()) {
   return coupon.available &&
+    !coupon.usedByCurrentUser &&
     (!coupon.startDate || now >= Date.parse(coupon.startDate)) &&
     (!coupon.endDate || now <= Date.parse(coupon.endDate));
 }

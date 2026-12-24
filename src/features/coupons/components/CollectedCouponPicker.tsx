@@ -26,7 +26,19 @@ export function CollectedCouponPicker({ subtotal, value, onChange }: { subtotal:
     {query.isError && <p role="alert">Không tải được mã đã lưu. <button type="button" onClick={() => void query.refetch()} className="text-primary underline">Thử lại</button></p>}
     {query.isSuccess && <select id={id} className="form-control w-full" value={selected?.code ?? ""} onChange={event => onChange(event.target.value)}>
       <option value="">Chọn mã hoặc nhập mã bên trên</option>
-      {coupons.map(coupon => <option key={coupon.id} value={coupon.code} disabled={!canUseCoupon(coupon, subtotal, now)}>{coupon.code} · {couponDiscountLabel(coupon)} · Đơn từ {formatVND(coupon.minOrderValue ?? 0)}{!canUseCoupon(coupon, subtotal, now) ? " · Chưa đủ điều kiện hoặc hết hiệu lực" : ""}</option>)}
+      {coupons.map(coupon => {
+        const usable = canUseCoupon(coupon, subtotal, now);
+        const suffix = coupon.usedByCurrentUser
+          ? " · Đã dùng"
+          : !usable
+            ? " · Chưa đủ điều kiện hoặc hết hiệu lực"
+            : "";
+        return (
+          <option key={coupon.id} value={coupon.code} disabled={!usable}>
+            {coupon.code} · {couponDiscountLabel(coupon)} · Đơn từ {formatVND(coupon.minOrderValue ?? 0)}{suffix}
+          </option>
+        );
+      })}
     </select>}
     <Link to="/coupons" target="_blank" rel="noopener noreferrer" className="inline-block text-primary hover:underline">Thu thập thêm mã (mở tab mới)</Link>
   </div>;
