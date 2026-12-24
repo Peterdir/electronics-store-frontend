@@ -98,7 +98,10 @@ export function CheckoutContent({
   const placeOrder = usePlaceOrder();
   const submitting = useRef(false);
   const mounted = useRef(false);
-  const idempotencyKeyRef = useRef<string | null>(null);
+  const [idempotencyKey, setIdempotencyKey] = useState<string | null>(null);
+  const [trackedSessionId, setTrackedSessionId] = useState<string | null>(
+    reservation?.sessionId ?? null,
+  );
   const [submitError, setSubmitError] = useState<string | null>(null);
   const [outcomeUnknown, setOutcomeUnknown] = useState(false);
   const [completed, setCompleted] = useState(false);
@@ -110,12 +113,14 @@ export function CheckoutContent({
   );
   const busy = placeOrder.isPending || completed;
 
-  useEffect(() => {
-    idempotencyKeyRef.current = null;
+  const currentSessionId = reservation?.sessionId ?? null;
+  if (currentSessionId !== trackedSessionId) {
+    setTrackedSessionId(currentSessionId);
+    setIdempotencyKey(null);
     setOutcomeUnknown(false);
     setSubmitError(null);
     setReservationExpired(Boolean(reservation && reservation.status !== "ACTIVE"));
-  }, [reservation?.sessionId, reservation?.status]);
+  }
 
   useEffect(() => {
     mounted.current = true;
@@ -261,7 +266,7 @@ export function CheckoutContent({
   async function handlePlaceOrder(isSafeRetry = false) {
     if (submitting.current || busy || !canSubmit || reservationExpired) return;
     if (!isSafeRetry && outcomeUnknown) return;
-    if (isSafeRetry && (!reservation || !idempotencyKeyRef.current)) return;
+    if (isSafeRetry && (!reservation || !idempotencyKey)) return;
 
     setEmailTouched(true);
     setSubmitError(null);
@@ -277,10 +282,10 @@ export function CheckoutContent({
     }
 
     const session = { userId, token: useSession.getState().token };
-    const idempotencyKey = isSafeRetry
-      ? idempotencyKeyRef.current ?? generateIdempotencyKey()
+    const effectiveIdempotencyKey = isSafeRetry
+      ? idempotencyKey ?? generateIdempotencyKey()
       : generateIdempotencyKey();
-    idempotencyKeyRef.current = idempotencyKey;
+    setIdempotencyKey(effectiveIdempotencyKey);
     submitting.current = true;
 
     try {
@@ -294,13 +299,13 @@ export function CheckoutContent({
         contactEmail: emailResult.data ?? "",
         isGuest: userId === null,
         checkoutSessionId: reservation?.sessionId,
-        idempotencyKey: reservation ? idempotencyKey : undefined,
+        idempotencyKey: reservation ? effectiveIdempotencyKey : undefined,
       });
       const result = await placeOrder.mutateAsync({
         payload,
         session,
         source,
-        idempotencyKey: reservation ? idempotencyKey : undefined,
+        idempotencyKey: reservation ? effectiveIdempotencyKey : undefined,
       });
       if (!mounted.current || !isCheckoutSessionCurrent(session)) return;
 
@@ -771,7 +776,7 @@ export function CheckoutContent({
                 </p>
               )}
 
-              {outcomeUnknown && reservation && idempotencyKeyRef.current ? (
+              {outcomeUnknown && reservation && idempotencyKey ? (
                 <Button
                   type="button"
                   variant="outline"

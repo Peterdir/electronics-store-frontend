@@ -23,5 +23,6 @@ export function clearGuestCheckoutToken(): void {
   try {
     sessionStorage.removeItem(GUEST_CHECKOUT_TOKEN_KEY);
   } catch {
+    return;
   }
 }

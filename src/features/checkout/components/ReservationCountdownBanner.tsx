@@ -1,16 +1,10 @@
 import { AlertTriangle, Clock, LoaderCircle, RefreshCw, ShieldCheck } from "lucide-react";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useState } from "react";
 import { Button } from "@/components/ui/button";
+import { formatCountdown } from "../countdown";
 import type { ReservationIssue } from "../types";
 
 const LOW_TIME_THRESHOLD_MS = 2 * 60 * 1000;
-
-export function formatCountdown(remainingMs: number): string {
-  const totalSeconds = Math.max(0, Math.ceil(remainingMs / 1000));
-  const minutes = Math.floor(totalSeconds / 60);
-  const seconds = totalSeconds % 60;
-  return `${String(minutes).padStart(2, "0")}:${String(seconds).padStart(2, "0")}`;
-}
 
 interface ReservationCountdownBannerProps {
   expiresAt: string;
@@ -22,6 +16,16 @@ interface ReservationCountdownBannerProps {
   onReacquire?: () => void;
 }
 
+function computeInitialState(expiresAt: string, serverTime: string) {
+  const parsedExpires = Date.parse(expiresAt);
+  const parsedServer = Date.parse(serverTime);
+  const now = Date.now();
+  const expiresAtMs = Number.isFinite(parsedExpires) ? parsedExpires : 0;
+  const clockOffsetMs = Number.isFinite(parsedServer) ? parsedServer - now : 0;
+  const remainingMs = Math.max(0, expiresAtMs - (now + clockOffsetMs));
+  return { expiresAtMs, clockOffsetMs, remainingMs };
+}
+
 export function ReservationCountdownBanner({
   expiresAt,
   serverTime,
@@ -31,29 +35,16 @@ export function ReservationCountdownBanner({
   onExpiredChange,
   onReacquire,
 }: ReservationCountdownBannerProps) {
-  const { expiresAtMs, clockOffsetMs } = useMemo(() => {
-    const parsedExpires = Date.parse(expiresAt);
-    const parsedServer = Date.parse(serverTime);
-    const offset = Number.isFinite(parsedServer) ? parsedServer - Date.now() : 0;
-    return {
-      expiresAtMs: Number.isFinite(parsedExpires) ? parsedExpires : 0,
-      clockOffsetMs: offset,
-    };
-  }, [expiresAt, serverTime]);
-
-  const computeRemaining = () => Math.max(0, expiresAtMs - (Date.now() + clockOffsetMs));
-
-  const [remainingMs, setRemainingMs] = useState<number>(computeRemaining);
+  const [clock] = useState(() => computeInitialState(expiresAt, serverTime));
+  const [remainingMs, setRemainingMs] = useState<number>(clock.remainingMs);
 
   useEffect(() => {
-    const update = () => {
-      const next = Math.max(0, expiresAtMs - (Date.now() + clockOffsetMs));
+    const timer = window.setInterval(() => {
+      const next = Math.max(0, clock.expiresAtMs - (Date.now() + clock.clockOffsetMs));
       setRemainingMs(next);
-    };
-    update();
-    const timer = window.setInterval(update, 1000);
+    }, 1000);
     return () => window.clearInterval(timer);
-  }, [expiresAtMs, clockOffsetMs]);
+  }, [clock.expiresAtMs, clock.clockOffsetMs]);
 
   const expired = remainingMs <= 0;
   const lowTime = !expired && remainingMs < LOW_TIME_THRESHOLD_MS;

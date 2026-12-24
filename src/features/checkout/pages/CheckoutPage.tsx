@@ -222,13 +222,27 @@ function ReservedSessionCheckoutView({ sessionId }: { sessionId: string }) {
       ? navState.reservation
       : null;
 
-  const [reservation, setReservation] = useState<CheckoutReservationSession | null>(preloaded);
-  const [loadError, setLoadError] = useState<string | null>(null);
-  const [isLoading, setIsLoading] = useState(!preloaded);
+  const [loadedSession, setLoadedSession] = useState<{
+    sessionId: string;
+    reservation: CheckoutReservationSession | null;
+    error: string | null;
+  } | null>(null);
+  const [renewedReservation, setRenewedReservation] =
+    useState<CheckoutReservationSession | null>(null);
   const [isReacquiring, setIsReacquiring] = useState(false);
   const [reacquireError, setReacquireError] = useState<string | null>(null);
   const [reacquireIssues, setReacquireIssues] = useState<ReservationIssue[]>([]);
   const [isReleasing, setIsReleasing] = useState(false);
+
+  const reservation =
+    (renewedReservation?.sessionId === sessionId ? renewedReservation : null) ??
+    preloaded ??
+    (loadedSession?.sessionId === sessionId ? loadedSession.reservation : null);
+  const loadError =
+    !reservation && loadedSession?.sessionId === sessionId
+      ? loadedSession.error
+      : null;
+  const isLoading = !reservation && !loadError;
 
   const authSession = getCurrentAuthSession();
   const cartBusy = useCartWriteState((state) =>
@@ -240,36 +254,35 @@ function ReservedSessionCheckoutView({ sessionId }: { sessionId: string }) {
 
   useEffect(() => {
     if (preloaded && preloaded.sessionId === sessionId) {
-      setReservation(preloaded);
-      setIsLoading(false);
-      setLoadError(null);
+      return;
+    }
+    if (renewedReservation && renewedReservation.sessionId === sessionId) {
       return;
     }
 
     let cancelled = false;
-    setIsLoading(true);
-    setLoadError(null);
 
     void getCheckoutSession(sessionId, getCurrentAuthSession())
       .then((loaded) => {
         if (cancelled) return;
-        setReservation(loaded);
-        setIsLoading(false);
+        setLoadedSession({ sessionId, reservation: loaded, error: null });
       })
       .catch((err: unknown) => {
         if (cancelled) return;
-        setLoadError(
-          err instanceof Error
-            ? err.message
-            : "Không thể khôi phục phiên giữ chỗ thanh toán.",
-        );
-        setIsLoading(false);
+        setLoadedSession({
+          sessionId,
+          reservation: null,
+          error:
+            err instanceof Error
+              ? err.message
+              : "Không thể khôi phục phiên giữ chỗ thanh toán.",
+        });
       });
 
     return () => {
       cancelled = true;
     };
-  }, [preloaded, sessionId]);
+  }, [preloaded, renewedReservation, sessionId]);
 
   async function handleReacquire() {
     if (!reservation || isReacquiring) return;
@@ -290,7 +303,7 @@ function ReservedSessionCheckoutView({ sessionId }: { sessionId: string }) {
 
     try {
       const renewed = await createCheckoutSession(req, getCurrentAuthSession());
-      setReservation(renewed);
+      setRenewedReservation(renewed);
       const nextState: ReservationNavState = {
         reservation: renewed,
         returnTo,

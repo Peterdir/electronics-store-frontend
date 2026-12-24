@@ -955,9 +955,10 @@ test("Đợt 2: readCheckoutEntry khôi phục ?session=<id> khi F5 và Reservat
     sessionId: "987654321012345699",
   });
 
-  const { ReservationCountdownBanner, formatCountdown } = load(
+  const { ReservationCountdownBanner } = load(
     "@/features/checkout/components/ReservationCountdownBanner",
   );
+  const { formatCountdown } = load("@/features/checkout/countdown");
   assert.equal(formatCountdown(582_000), "09:42");
   assert.equal(formatCountdown(0), "00:00");
 
