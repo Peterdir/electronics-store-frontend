@@ -7,6 +7,8 @@ interface Props {
   shippingFee: number;
   discountAmount?: number;
   couponCode?: string;
+  isReserved?: boolean;
+  isQuoting?: boolean;
 }
 
 export function OrderSummaryPanel({
@@ -14,6 +16,8 @@ export function OrderSummaryPanel({
   shippingFee,
   discountAmount = 0,
   couponCode,
+  isReserved = false,
+  isQuoting = false,
 }: Props) {
   const appliedDiscount = Math.min(Math.max(0, discountAmount), subtotal);
   const totalBeforeDiscount = subtotal + shippingFee;
@@ -80,9 +84,13 @@ export function OrderSummaryPanel({
           className="mt-0.5 size-3.5 shrink-0 text-primary"
         />
         <span>
-          {appliedDiscount > 0
-            ? "Tổng tạm tính đã bao gồm ưu đãi dự kiến từ mã giảm giá. Giá, tồn kho và mã giảm giá sẽ được hệ thống xác nhận lại khi đặt hàng."
-            : "Giá, tồn kho và mã giảm giá sẽ được hệ thống kiểm tra khi đặt hàng. Số tiền xác nhận lấy từ kết quả tạo đơn."}
+          {isQuoting
+            ? "Đang cập nhật báo giá từ máy chủ..."
+            : isReserved
+              ? "Sản phẩm đã được giữ chỗ và đơn giá đã được máy chủ xác nhận cho phiên thanh toán này."
+              : appliedDiscount > 0
+                ? "Tổng tạm tính đã bao gồm ưu đãi dự kiến từ mã giảm giá. Giá, tồn kho và mã giảm giá sẽ được hệ thống xác nhận lại khi đặt hàng."
+                : "Giá, tồn kho và mã giảm giá sẽ được hệ thống kiểm tra khi đặt hàng. Số tiền xác nhận lấy từ kết quả tạo đơn."}
         </span>
       </p>
     </section>

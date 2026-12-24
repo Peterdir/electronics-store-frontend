@@ -5,26 +5,75 @@ import {
   ShieldCheck,
   Zap,
 } from "lucide-react";
-import { Link, useLocation } from "react-router";
-import { useState } from "react";
+import { Link, useLocation, useNavigate } from "react-router";
+import { useEffect, useRef, useState } from "react";
 import { useCartMerge } from "@/features/cart/cartMerge.store";
 import { useCartWriteState } from "@/features/cart/cartWrite";
 import { useGuestCart } from "@/features/cart/guestCart.store";
-import { useCheckoutCartValidation } from "@/features/cart/queries";
 import { useCart } from "@/features/cart/useCart";
 import { formatVND } from "@/lib/format";
 import { isExpired } from "@/shared/auth/jwt";
 import { useSession } from "@/shared/auth/session.store";
 import { SkeletonBlock } from "@/shared/motion/SkeletonShimmer";
+import {
+  createCheckoutSession,
+  extractReservationIssues,
+  getCheckoutSession,
+  releaseCheckoutSession,
+} from "../api";
 import { CheckoutContent } from "../components/CheckoutContent";
 import { readCheckoutEntry, type CheckoutEntry } from "../entry";
+import type {
+  CheckoutReservationSession,
+  CheckoutSource,
+  CreateCheckoutSessionRequest,
+  ReservationIssue,
+} from "../types";
+
+interface ReservationNavState {
+  reservation?: CheckoutReservationSession;
+  returnTo?: string;
+  returnLabel?: string;
+}
+
+function getCurrentAuthSession() {
+  const { token, user } = useSession.getState();
+  if (token && user?.id && !isExpired(token)) {
+    return { userId: user.id, token };
+  }
+  return { userId: null, token: null };
+}
+
+function sourceFromReservation(reservation: CheckoutReservationSession): CheckoutSource {
+  if (reservation.sourceType === "USER_CART") {
+    return { kind: "userCart" };
+  }
+  if (reservation.sourceType === "BUY_NOW" && reservation.items[0]) {
+    return {
+      kind: "buyNow",
+      item: {
+        productVariantId: reservation.items[0].productVariantId,
+        quantity: reservation.items[0].quantity,
+      },
+    };
+  }
+  return {
+    kind: "guestCart",
+    items: reservation.items.map((item) => ({
+      productVariantId: item.productVariantId,
+      quantity: item.quantity,
+    })),
+  };
+}
 
 function CheckoutMessage({
   message,
+  issues = [],
   to,
   linkText,
 }: {
   message: string;
+  issues?: ReservationIssue[];
   to: string;
   linkText: string;
 }) {
@@ -47,6 +96,20 @@ function CheckoutMessage({
           <AlertCircle aria-hidden="true" className="mt-0.5 size-4 shrink-0" />
           <span>{message}</span>
         </p>
+
+        {issues.length > 0 && (
+          <ul className="list-disc space-y-1.5 pl-5 text-xs text-muted-foreground">
+            {issues.map((issue) => (
+              <li key={issue.variantId}>
+                <strong className="font-medium text-foreground">
+                  {issue.productName ?? `SKU #${issue.variantId}`}
+                </strong>
+                : {issue.message}
+              </li>
+            ))}
+          </ul>
+        )}
+
         <Link
           to={to}
           className="inline-flex min-h-10 items-center gap-1.5 rounded-xl border border-border/80 bg-background/70 px-4 text-xs font-semibold text-foreground transition-colors hover:border-primary/40 hover:text-primary focus-visible:outline-2 focus-visible:outline-ring"
@@ -89,103 +152,270 @@ function CheckoutLoadingSkeleton({ statusText }: { statusText: string }) {
   );
 }
 
-function UserCartValidation({
+function ReservationBootstrapper({
   userId,
-  totalItems,
-  totalPrice,
+  request,
+  returnTo,
+  returnLabel,
 }: {
-  userId: string;
-  totalItems: number;
-  totalPrice: number;
+  userId: string | null;
+  request: CreateCheckoutSessionRequest;
+  returnTo: string;
+  returnLabel: string;
 }) {
-  const validation = useCheckoutCartValidation(userId);
-  const cartBusy = useCartWriteState((state) => state.busyUsers.has(userId));
+  const navigate = useNavigate();
+  const [error, setError] = useState<{ message: string; issues: ReservationIssue[] } | null>(null);
+  const startedRef = useRef(false);
 
-  if (validation.isPending) {
-    return <CheckoutLoadingSkeleton statusText="Đang kiểm tra giỏ hàng…" />;
-  }
+  useEffect(() => {
+    if (startedRef.current) return;
+    startedRef.current = true;
+    let cancelled = false;
 
-  if (validation.error) {
+    const authSession = { userId, token: useSession.getState().token };
+    void createCheckoutSession(request, authSession)
+      .then((created) => {
+        if (cancelled) return;
+        const navState: ReservationNavState = {
+          reservation: created,
+          returnTo,
+          returnLabel,
+        };
+        void navigate(`/checkout?session=${encodeURIComponent(created.sessionId)}`, {
+          replace: true,
+          state: navState,
+        });
+      })
+      .catch((err: unknown) => {
+        if (cancelled) return;
+        setError({
+          message: err instanceof Error ? err.message : "Không thể giữ chỗ sản phẩm để thanh toán.",
+          issues: extractReservationIssues(err),
+        });
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [navigate, request, returnLabel, returnTo, userId]);
+
+  if (error) {
     return (
       <CheckoutMessage
-        message={
-          validation.error instanceof Error
-            ? validation.error.message
-            : "Không thể kiểm tra giỏ hàng."
-        }
-        to="/cart"
-        linkText="Quay lại giỏ hàng"
+        message={error.message}
+        issues={error.issues}
+        to={returnTo}
+        linkText={returnLabel}
       />
     );
   }
 
-  if (!validation.data?.isValid) {
+  return <CheckoutLoadingSkeleton statusText="Đang kiểm tra tồn kho và giữ chỗ cho bạn…" />;
+}
+
+function ReservedSessionCheckoutView({ sessionId }: { sessionId: string }) {
+  const location = useLocation();
+  const navigate = useNavigate();
+  const navState = (location.state ?? null) as ReservationNavState | null;
+  const preloaded =
+    navState?.reservation && navState.reservation.sessionId === sessionId
+      ? navState.reservation
+      : null;
+
+  const [reservation, setReservation] = useState<CheckoutReservationSession | null>(preloaded);
+  const [loadError, setLoadError] = useState<string | null>(null);
+  const [isLoading, setIsLoading] = useState(!preloaded);
+  const [isReacquiring, setIsReacquiring] = useState(false);
+  const [reacquireError, setReacquireError] = useState<string | null>(null);
+  const [reacquireIssues, setReacquireIssues] = useState<ReservationIssue[]>([]);
+  const [isReleasing, setIsReleasing] = useState(false);
+
+  const authSession = getCurrentAuthSession();
+  const cartBusy = useCartWriteState((state) =>
+    authSession.userId ? state.busyUsers.has(authSession.userId) : false,
+  );
+
+  const returnTo = navState?.returnTo ?? "/cart";
+  const returnLabel = navState?.returnLabel ?? "Quay lại giỏ hàng";
+
+  useEffect(() => {
+    if (preloaded && preloaded.sessionId === sessionId) {
+      setReservation(preloaded);
+      setIsLoading(false);
+      setLoadError(null);
+      return;
+    }
+
+    let cancelled = false;
+    setIsLoading(true);
+    setLoadError(null);
+
+    void getCheckoutSession(sessionId, getCurrentAuthSession())
+      .then((loaded) => {
+        if (cancelled) return;
+        setReservation(loaded);
+        setIsLoading(false);
+      })
+      .catch((err: unknown) => {
+        if (cancelled) return;
+        setLoadError(
+          err instanceof Error
+            ? err.message
+            : "Không thể khôi phục phiên giữ chỗ thanh toán.",
+        );
+        setIsLoading(false);
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [preloaded, sessionId]);
+
+  async function handleReacquire() {
+    if (!reservation || isReacquiring) return;
+    setIsReacquiring(true);
+    setReacquireError(null);
+    setReacquireIssues([]);
+
+    const req: CreateCheckoutSessionRequest =
+      reservation.sourceType === "USER_CART"
+        ? { sourceType: "USER_CART" }
+        : {
+            sourceType: reservation.sourceType,
+            items: reservation.items.map((item) => ({
+              productVariantId: item.productVariantId,
+              quantity: item.quantity,
+            })),
+          };
+
+    try {
+      const renewed = await createCheckoutSession(req, getCurrentAuthSession());
+      setReservation(renewed);
+      const nextState: ReservationNavState = {
+        reservation: renewed,
+        returnTo,
+        returnLabel,
+      };
+      void navigate(`/checkout?session=${encodeURIComponent(renewed.sessionId)}`, {
+        replace: true,
+        state: nextState,
+      });
+    } catch (err) {
+      setReacquireError(
+        err instanceof Error
+          ? err.message
+          : "Không thể giữ chỗ lại sản phẩm.",
+      );
+      setReacquireIssues(extractReservationIssues(err));
+    } finally {
+      setIsReacquiring(false);
+    }
+  }
+
+  async function handleReleaseAndBack() {
+    if (isReleasing) return;
+    setIsReleasing(true);
+    try {
+      if (reservation && reservation.status === "ACTIVE") {
+        await releaseCheckoutSession(reservation.sessionId, getCurrentAuthSession()).catch(
+          () => undefined,
+        );
+      }
+    } finally {
+      void navigate(returnTo);
+    }
+  }
+
+  if (isLoading) {
+    return <CheckoutLoadingSkeleton statusText="Đang khôi phục phiên giữ chỗ…" />;
+  }
+
+  if (loadError || !reservation) {
     return (
-      <section className="mx-auto max-w-xl space-y-4">
-        <div className="flex items-center gap-2.5">
-          <span className="flex size-8 items-center justify-center rounded-xl border border-primary/25 bg-primary/10 text-primary">
-            <ShieldCheck aria-hidden="true" className="size-4" />
-          </span>
-          <h1 className="text-xl font-bold tracking-tight sm:text-2xl">
-            Thanh toán
-          </h1>
-        </div>
-
-        <div className="surface-elevated space-y-4 rounded-2xl border border-destructive/30 p-6">
-          <p
-            role="alert"
-            className="flex items-start gap-2.5 text-sm font-medium text-destructive"
-          >
-            <AlertCircle aria-hidden="true" className="mt-0.5 size-4 shrink-0" />
-            <span>{validation.data?.message ?? "Giỏ hàng chưa hợp lệ."}</span>
-          </p>
-
-          <ul className="list-disc space-y-1.5 pl-5 text-xs text-muted-foreground">
-            {validation.data?.issues.map((issue) => (
-              <li key={issue.cartItemId}>
-                <strong className="font-medium text-foreground">
-                  {issue.productName}
-                </strong>
-                : {issue.message}
-              </li>
-            ))}
-          </ul>
-
-          <Link
-            to="/cart"
-            className="inline-flex min-h-10 items-center gap-1.5 rounded-xl border border-border/80 bg-background/70 px-4 text-xs font-semibold text-foreground transition-colors hover:border-primary/40 hover:text-primary focus-visible:outline-2 focus-visible:outline-ring"
-          >
-            <ArrowLeft aria-hidden="true" className="size-3.5" />
-            Quay lại giỏ hàng
-          </Link>
-        </div>
-      </section>
+      <CheckoutMessage
+        message={loadError ?? "Không tìm thấy phiên giữ chỗ thanh toán."}
+        to={returnTo}
+        linkText={returnLabel}
+      />
     );
   }
 
+  if (reservation.status === "CONSUMED") {
+    return (
+      <CheckoutMessage
+        message="Phiên thanh toán này đã được sử dụng để tạo đơn hàng."
+        to={authSession.userId ? "/account/orders" : "/products"}
+        linkText={authSession.userId ? "Xem lịch sử đơn hàng" : "Tiếp tục mua sắm"}
+      />
+    );
+  }
+
+  if (reservation.status === "RELEASED") {
+    return (
+      <CheckoutMessage
+        message="Phiên giữ chỗ thanh toán này đã được hủy."
+        to={returnTo}
+        linkText={returnLabel}
+      />
+    );
+  }
+
+  const totalItems = reservation.items.reduce((sum, item) => sum + item.quantity, 0);
+  const source = sourceFromReservation(reservation);
+  const isBuyNow = reservation.sourceType === "BUY_NOW";
+
   return (
     <CheckoutContent
-      key={userId}
-      userId={userId}
-      source={{ kind: "userCart" }}
-      subtotal={totalPrice}
-      canSubmit={!cartBusy && !validation.isFetching && !validation.isError}
+      key={authSession.userId ?? "guest"}
+      userId={authSession.userId}
+      source={source}
+      subtotal={reservation.subtotal}
+      canSubmit={!cartBusy && !isReleasing}
+      reservation={reservation}
+      isReacquiring={isReacquiring}
+      reacquireError={reacquireError}
+      reacquireIssues={reacquireIssues}
+      onReacquire={() => void handleReacquire()}
     >
-      <p className="inline-flex items-center gap-1.5 text-xs font-semibold text-emerald-400">
-        <CheckCircle2 aria-hidden="true" className="size-3.5" />
-        <span>Giỏ tài khoản đã được kiểm tra.</span>
-      </p>
-      <p className="text-sm font-medium text-foreground">
-        {totalItems} sản phẩm · Tạm tính{" "}
-        <span className="font-bold text-primary">{formatVND(totalPrice)}</span>
-      </p>
-      <Link
-        to="/cart"
-        className="inline-flex items-center gap-1 text-xs font-medium text-primary hover:underline"
+      {isBuyNow ? (
+        <p className="inline-flex items-center gap-1.5 text-xs font-semibold text-primary">
+          <Zap aria-hidden="true" className="size-3.5" />
+          <span>Mua ngay · Đã giữ chỗ</span>
+        </p>
+      ) : (
+        <p className="inline-flex items-center gap-1.5 text-xs font-semibold text-emerald-400">
+          <CheckCircle2 aria-hidden="true" className="size-3.5" />
+          <span>Đã giữ chỗ cho {totalItems} sản phẩm</span>
+        </p>
+      )}
+
+      <ul className="space-y-2 border-t border-border/60 pt-2.5 text-xs">
+        {reservation.items.map((item) => (
+          <li key={item.productVariantId} className="flex items-start justify-between gap-2">
+            <div className="min-w-0 flex-1">
+              <p className="truncate font-medium text-foreground">
+                {item.productName ?? `Sản phẩm #${item.productVariantId}`}
+              </p>
+              <p className="text-muted-foreground">
+                {item.variantSku ? `${item.variantSku} · ` : ""}SL: {item.quantity}
+              </p>
+            </div>
+            <span className="shrink-0 font-semibold text-foreground">
+              {formatVND(item.subtotal)}
+            </span>
+          </li>
+        ))}
+      </ul>
+
+      <button
+        type="button"
+        disabled={isReleasing}
+        onClick={() => void handleReleaseAndBack()}
+        className="inline-flex items-center gap-1 pt-1 text-xs font-medium text-primary hover:underline disabled:opacity-50"
       >
         <ArrowLeft aria-hidden="true" className="size-3" />
-        Quay lại giỏ hàng
-      </Link>
+        <span>{isReleasing ? "Đang nhả giữ chỗ..." : returnLabel}</span>
+      </button>
     </CheckoutContent>
   );
 }
@@ -193,25 +423,38 @@ function UserCartValidation({
 function GuestCartCheckoutEntry() {
   const [items] = useState(() => useGuestCart.getState().items);
   const totalItems = items.reduce((sum, item) => sum + item.quantity, 0);
-  const subtotal = items.reduce((sum, item) => sum + item.snapshot.price * item.quantity, 0);
   if (!totalItems || items.some((item) => item.quantity > item.snapshot.stock)) {
-    return <CheckoutMessage message="Giỏ hàng chưa sẵn sàng để thanh toán." to="/cart" linkText="Quay lại giỏ hàng" />;
+    return (
+      <CheckoutMessage
+        message="Giỏ hàng chưa sẵn sàng để thanh toán."
+        to="/cart"
+        linkText="Quay lại giỏ hàng"
+      />
+    );
   }
+
   return (
-    <CheckoutContent
+    <ReservationBootstrapper
       userId={null}
-      source={{ kind: "guestCart", items: items.map((item) => ({ productVariantId: item.variantId, quantity: item.quantity })) }}
-      subtotal={subtotal}
-    >
-      <p className="text-sm">Giỏ hàng có {totalItems} sản phẩm · Tạm tính <strong>{formatVND(subtotal)}</strong></p>
-      <p className="text-xs text-muted-foreground">Giá và tồn kho sẽ được xác nhận khi đặt hàng.</p>
-      <Link to="/cart" className="text-sm text-primary hover:underline">Quay lại giỏ hàng</Link>
-    </CheckoutContent>
+      request={{
+        sourceType: "GUEST_CART",
+        items: items.map((item) => ({
+          productVariantId: item.variantId,
+          quantity: item.quantity,
+        })),
+      }}
+      returnTo="/cart"
+      returnLabel="Quay lại giỏ hàng"
+    />
   );
 }
 
 function CartCheckoutEntry({ userId }: { userId: string | null }) {
-  return userId === null ? <GuestCartCheckoutEntry /> : <AccountCartCheckoutEntry userId={userId} />;
+  return userId === null ? (
+    <GuestCartCheckoutEntry />
+  ) : (
+    <AccountCartCheckoutEntry userId={userId} />
+  );
 }
 
 function AccountCartCheckoutEntry({ userId }: { userId: string }) {
@@ -252,9 +495,23 @@ function AccountCartCheckoutEntry({ userId }: { userId: string }) {
   }
 
   if (cart.isMerging || cart.totalItems === 0) {
-    return <CheckoutMessage message="Giỏ hàng chưa sẵn sàng để thanh toán." to="/cart" linkText="Quay lại giỏ hàng" />;
+    return (
+      <CheckoutMessage
+        message="Giỏ hàng chưa sẵn sàng để thanh toán."
+        to="/cart"
+        linkText="Quay lại giỏ hàng"
+      />
+    );
   }
-  return <UserCartValidation userId={userId} totalItems={cart.totalItems} totalPrice={cart.totalPrice} />;
+
+  return (
+    <ReservationBootstrapper
+      userId={userId}
+      request={{ sourceType: "USER_CART" }}
+      returnTo="/cart"
+      returnLabel="Quay lại giỏ hàng"
+    />
+  );
 }
 
 function BuyNowCheckoutEntry({
@@ -275,38 +532,23 @@ function BuyNowCheckoutEntry({
   }
 
   return (
-    <CheckoutContent
-      key={entry.startedUserId ?? "guest"}
+    <ReservationBootstrapper
       userId={entry.startedUserId}
-      source={{ kind: "buyNow", item: entry.directItem }}
-      subtotal={entry.snapshot.unitPrice * entry.directItem.quantity}
-    >
-      <p className="inline-flex items-center gap-1.5 text-xs font-semibold text-primary">
-        <Zap aria-hidden="true" className="size-3.5" />
-        <span>Mua ngay</span>
-      </p>
-      <p className="font-semibold text-foreground">{entry.snapshot.productName}</p>
-      <p className="text-xs text-muted-foreground">
-        SKU: {entry.snapshot.sku} · Số lượng: {entry.directItem.quantity}
-      </p>
-      <p className="text-sm font-medium text-foreground">
-        Tạm tính:{" "}
-        <span className="font-bold text-primary">
-          {formatVND(entry.snapshot.unitPrice * entry.directItem.quantity)}
-        </span>
-      </p>
-      <Link
-        to={`/products/${entry.snapshot.productId}`}
-        className="inline-flex items-center gap-1 text-xs font-medium text-primary hover:underline"
-      >
-        <ArrowLeft aria-hidden="true" className="size-3" />
-        Quay lại sản phẩm
-      </Link>
-    </CheckoutContent>
+      request={{
+        sourceType: "BUY_NOW",
+        items: [entry.directItem],
+      }}
+      returnTo={`/products/${entry.snapshot.productId}`}
+      returnLabel="Quay lại sản phẩm"
+    />
   );
 }
 
-function CheckoutSessionGate({ entry }: { entry: CheckoutEntry }) {
+function CheckoutSessionGate({
+  entry,
+}: {
+  entry: Exclude<CheckoutEntry, { kind: "session" }>;
+}) {
   const token = useSession((state) => state.token);
   const currentUserId = useSession((state) => state.user?.id);
 
@@ -346,6 +588,10 @@ export function CheckoutPage() {
         linkText="Quay lại giỏ hàng"
       />
     );
+  }
+
+  if (entry.kind === "session") {
+    return <ReservedSessionCheckoutView sessionId={entry.sessionId} />;
   }
 
   return <CheckoutSessionGate entry={entry} />;

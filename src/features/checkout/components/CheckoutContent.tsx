@@ -5,6 +5,7 @@ import {
   Lock,
   Mail,
   MapPin,
+  RefreshCw,
   ShieldCheck,
   Truck,
 } from "lucide-react";
@@ -29,15 +30,20 @@ import type { ID } from "@/shared/types/common";
 import { PaymentMethod } from "@/shared/types/enums";
 import { buildCheckoutRequest } from "../buildCheckoutRequest";
 import { shippingOptions, type ShippingMethod } from "../checkoutOptions";
-import { usePlaceOrder } from "../queries";
+import { useCheckoutSessionQuote, usePlaceOrder } from "../queries";
 import { isCheckoutSessionCurrent } from "../session";
-import type { CheckoutSource } from "../types";
+import type {
+  CheckoutReservationSession,
+  CheckoutSource,
+  ReservationIssue,
+} from "../types";
 import {
   CouponInput,
   PaymentMethodSelector,
   ShippingMethodSelector,
 } from "./CheckoutOptions";
 import { OrderSummaryPanel } from "./OrderSummaryPanel";
+import { ReservationCountdownBanner } from "./ReservationCountdownBanner";
 import { CollectedCouponPicker } from "@/features/coupons/components/CollectedCouponPicker";
 import {
   useAvailableCoupons,
@@ -45,6 +51,7 @@ import {
 } from "@/features/coupons/queries";
 import {
   previewCouponDiscount,
+  type CouponPreviewResult,
   type CustomerCoupon,
 } from "@/features/coupons/types";
 
@@ -53,7 +60,19 @@ interface Props {
   subtotal: number;
   source: CheckoutSource;
   canSubmit?: boolean;
+  reservation?: CheckoutReservationSession | null;
+  isReacquiring?: boolean;
+  reacquireError?: string | null;
+  reacquireIssues?: ReservationIssue[];
+  onReacquire?: () => void;
   children: ReactNode;
+}
+
+function generateIdempotencyKey(): string {
+  if (typeof crypto !== "undefined" && typeof crypto.randomUUID === "function") {
+    return crypto.randomUUID();
+  }
+  return `idem-${Date.now()}-${Math.random().toString(36).slice(2, 12)}`;
 }
 
 const contactEmailSchema = z
@@ -68,19 +87,35 @@ export function CheckoutContent({
   subtotal,
   source,
   canSubmit = true,
+  reservation = null,
+  isReacquiring = false,
+  reacquireError = null,
+  reacquireIssues = [],
+  onReacquire,
   children,
 }: Props) {
   const navigate = useNavigate();
   const placeOrder = usePlaceOrder();
   const submitting = useRef(false);
   const mounted = useRef(false);
+  const idempotencyKeyRef = useRef<string | null>(null);
   const [submitError, setSubmitError] = useState<string | null>(null);
   const [outcomeUnknown, setOutcomeUnknown] = useState(false);
   const [completed, setCompleted] = useState(false);
+  const [reservationExpired, setReservationExpired] = useState(
+    Boolean(reservation && reservation.status !== "ACTIVE"),
+  );
   const [paymentRedirectUrl, setPaymentRedirectUrl] = useState<string | null>(
     null,
   );
   const busy = placeOrder.isPending || completed;
+
+  useEffect(() => {
+    idempotencyKeyRef.current = null;
+    setOutcomeUnknown(false);
+    setSubmitError(null);
+    setReservationExpired(Boolean(reservation && reservation.status !== "ACTIVE"));
+  }, [reservation?.sessionId, reservation?.status]);
 
   useEffect(() => {
     mounted.current = true;
@@ -99,12 +134,29 @@ export function CheckoutContent({
     PaymentMethod.COD,
   );
   const [couponCode, setCouponCode] = useState("");
+  const [debouncedCouponCode, setDebouncedCouponCode] = useState("");
   const [couponClock, setCouponClock] = useState(Date.now);
+
+  useEffect(() => {
+    const timer = window.setTimeout(() => {
+      setDebouncedCouponCode(couponCode.trim());
+    }, 300);
+    return () => window.clearTimeout(timer);
+  }, [couponCode]);
 
   useEffect(() => {
     const timer = window.setInterval(() => setCouponClock(Date.now()), 30_000);
     return () => window.clearInterval(timer);
   }, []);
+
+  const quoteSession = { userId, token: useSession.getState().token };
+  const quoteQuery = useCheckoutSessionQuote({
+    sessionId: reservation?.sessionId,
+    session: quoteSession,
+    shippingMethod,
+    couponCode: debouncedCouponCode,
+    enabled: Boolean(reservation && !reservationExpired && !completed),
+  });
 
   const collectedCouponsQuery = useCollectedCoupons();
   const availableCouponsQuery = useAvailableCoupons();
@@ -121,9 +173,9 @@ export function CheckoutContent({
     return [...byCode.values()];
   })();
 
-  const couponPreview = previewCouponDiscount(
+  const clientCouponPreview = previewCouponDiscount(
     couponCode,
-    subtotal,
+    reservation?.subtotal ?? subtotal,
     knownCoupons,
     {
       now: couponClock,
@@ -132,7 +184,42 @@ export function CheckoutContent({
     },
   );
 
-  const shippingFee = shippingOptions[shippingMethod].fee;
+  const serverQuote = quoteQuery.data;
+  const couponPreview: CouponPreviewResult = (() => {
+    const trimmed = couponCode.trim();
+    if (!trimmed || !reservation) return clientCouponPreview;
+    if (trimmed !== debouncedCouponCode || quoteQuery.isFetching) {
+      return {
+        status: "loading",
+        code: trimmed,
+        discountAmount: 0,
+      };
+    }
+    if (serverQuote && serverQuote.couponValid !== null && serverQuote.couponValid !== undefined) {
+      if (serverQuote.couponValid) {
+        return {
+          status: "applied",
+          code: serverQuote.couponCode ?? trimmed,
+          discountAmount: serverQuote.discountAmount,
+          message: serverQuote.couponMessage ?? "Đã áp dụng mã giảm giá.",
+        };
+      }
+      return {
+        status: "unavailable",
+        code: trimmed,
+        discountAmount: 0,
+        message: serverQuote.couponMessage ?? "Mã giảm giá không hợp lệ hoặc đã hết hạn.",
+      };
+    }
+    return clientCouponPreview;
+  })();
+
+  const effectiveSubtotal = serverQuote?.subtotal ?? reservation?.subtotal ?? subtotal;
+  const shippingFee = serverQuote?.shippingFee ?? shippingOptions[shippingMethod].fee;
+  const effectiveDiscountAmount =
+    serverQuote && couponCode.trim() === debouncedCouponCode
+      ? serverQuote.discountAmount
+      : couponPreview.discountAmount;
 
   const emailResult = contactEmailSchema.safeParse(
     contactEmail.trim() || (userId === null ? "" : undefined),
@@ -171,8 +258,10 @@ export function CheckoutContent({
       ? { addressId: selectedAddress.id }
       : null;
 
-  async function handlePlaceOrder() {
-    if (submitting.current || busy || outcomeUnknown || !canSubmit) return;
+  async function handlePlaceOrder(isSafeRetry = false) {
+    if (submitting.current || busy || !canSubmit || reservationExpired) return;
+    if (!isSafeRetry && outcomeUnknown) return;
+    if (isSafeRetry && (!reservation || !idempotencyKeyRef.current)) return;
 
     setEmailTouched(true);
     setSubmitError(null);
@@ -188,6 +277,10 @@ export function CheckoutContent({
     }
 
     const session = { userId, token: useSession.getState().token };
+    const idempotencyKey = isSafeRetry
+      ? idempotencyKeyRef.current ?? generateIdempotencyKey()
+      : generateIdempotencyKey();
+    idempotencyKeyRef.current = idempotencyKey;
     submitting.current = true;
 
     try {
@@ -200,15 +293,19 @@ export function CheckoutContent({
           couponPreview.status === "applied" ? couponPreview.code : couponCode,
         contactEmail: emailResult.data ?? "",
         isGuest: userId === null,
+        checkoutSessionId: reservation?.sessionId,
+        idempotencyKey: reservation ? idempotencyKey : undefined,
       });
       const result = await placeOrder.mutateAsync({
         payload,
         session,
         source,
+        idempotencyKey: reservation ? idempotencyKey : undefined,
       });
       if (!mounted.current || !isCheckoutSessionCurrent(session)) return;
 
       const order = result.confirmation.order;
+      setOutcomeUnknown(false);
       setCompleted(true);
 
       try {
@@ -238,7 +335,9 @@ export function CheckoutContent({
       setOutcomeUnknown(unknown);
       setSubmitError(
         unknown
-          ? "Chưa xác định được kết quả đặt hàng. Đơn có thể đã được tạo; hãy kiểm tra với cửa hàng trước khi đặt lại."
+          ? reservation
+            ? "Kết nối bị gián đoạn. Bạn có thể bấm 'Kiểm tra & Thử lại an toàn' — hệ thống đảm bảo không tạo trùng đơn hàng."
+            : "Chưa xác định được kết quả đặt hàng. Đơn có thể đã được tạo; hãy kiểm tra với cửa hàng trước khi đặt lại."
           : error instanceof Error
             ? error.message
             : "Không thể đặt hàng.",
@@ -314,6 +413,19 @@ export function CheckoutContent({
             ))}
           </ol>
         </div>
+
+        {reservation && !completed && (
+          <ReservationCountdownBanner
+            key={reservation.sessionId}
+            expiresAt={reservation.expiresAt}
+            serverTime={reservation.serverTime}
+            isReacquiring={isReacquiring}
+            reacquireError={reacquireError}
+            reacquireIssues={reacquireIssues}
+            onExpiredChange={setReservationExpired}
+            onReacquire={onReacquire}
+          />
+        )}
 
         <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_23rem]">
           <fieldset disabled={busy} className="min-w-0 space-y-5">
@@ -622,7 +734,7 @@ export function CheckoutContent({
                   onChange={setCouponCode}
                   preview={couponPreview}
                 />
-                <CollectedCouponPicker subtotal={subtotal} value={couponCode} onChange={setCouponCode} />
+                <CollectedCouponPicker subtotal={effectiveSubtotal} value={couponCode} onChange={setCouponCode} />
               </div>
             </section>
           </fieldset>
@@ -633,14 +745,16 @@ export function CheckoutContent({
             </div>
 
             <OrderSummaryPanel
-              subtotal={subtotal}
+              subtotal={effectiveSubtotal}
               shippingFee={shippingFee}
-              discountAmount={couponPreview.discountAmount}
+              discountAmount={effectiveDiscountAmount}
               couponCode={
                 couponPreview.status === "applied"
                   ? couponPreview.code
                   : undefined
               }
+              isReserved={Boolean(reservation && !reservationExpired)}
+              isQuoting={quoteQuery.isFetching}
             />
 
             <div className="space-y-3">
@@ -657,32 +771,58 @@ export function CheckoutContent({
                 </p>
               )}
 
-              <Button
-                type="button"
-                className="btn-sheen min-h-12 w-full gap-2 rounded-xl text-sm font-bold"
-                disabled={busy || outcomeUnknown || !canSubmit}
-                onClick={() => void handlePlaceOrder()}
-              >
-                {completed ? (
-                  <CheckCircle2 aria-hidden="true" className="size-4" />
-                ) : placeOrder.isPending ? (
-                  <LoaderCircle
-                    aria-hidden="true"
-                    className="size-4 motion-safe:animate-spin"
-                  />
-                ) : (
-                  <Lock aria-hidden="true" className="size-4" />
-                )}
-                <span>
-                  {completed
-                    ? "Đơn đã được tạo"
-                    : placeOrder.isPending
-                      ? "Đang xử lý đơn hàng..."
-                      : paymentMethod === PaymentMethod.VNPAY
-                        ? "Đặt hàng và thanh toán VNPay"
-                        : "Đặt hàng COD"}
-                </span>
-              </Button>
+              {outcomeUnknown && reservation && idempotencyKeyRef.current ? (
+                <Button
+                  type="button"
+                  variant="outline"
+                  className="min-h-12 w-full gap-2 rounded-xl border-primary/50 text-sm font-bold text-primary hover:bg-primary/10"
+                  disabled={busy || !canSubmit || reservationExpired}
+                  onClick={() => void handlePlaceOrder(true)}
+                >
+                  {placeOrder.isPending ? (
+                    <LoaderCircle
+                      aria-hidden="true"
+                      className="size-4 motion-safe:animate-spin"
+                    />
+                  ) : (
+                    <RefreshCw aria-hidden="true" className="size-4" />
+                  )}
+                  <span>
+                    {placeOrder.isPending
+                      ? "Đang kiểm tra & xử lý..."
+                      : "Kiểm tra & Thử lại an toàn"}
+                  </span>
+                </Button>
+              ) : (
+                <Button
+                  type="button"
+                  className="btn-sheen min-h-12 w-full gap-2 rounded-xl text-sm font-bold"
+                  disabled={busy || outcomeUnknown || !canSubmit || reservationExpired}
+                  onClick={() => void handlePlaceOrder(false)}
+                >
+                  {completed ? (
+                    <CheckCircle2 aria-hidden="true" className="size-4" />
+                  ) : placeOrder.isPending ? (
+                    <LoaderCircle
+                      aria-hidden="true"
+                      className="size-4 motion-safe:animate-spin"
+                    />
+                  ) : (
+                    <Lock aria-hidden="true" className="size-4" />
+                  )}
+                  <span>
+                    {completed
+                      ? "Đơn đã được tạo"
+                      : reservationExpired
+                        ? "Phiên giữ chỗ đã hết hạn"
+                        : placeOrder.isPending
+                          ? "Đang xử lý đơn hàng..."
+                          : paymentMethod === PaymentMethod.VNPAY
+                            ? "Đặt hàng và thanh toán VNPay"
+                            : "Đặt hàng COD"}
+                  </span>
+                </Button>
+              )}
 
               {submitError && paymentRedirectUrl && (
                 <a

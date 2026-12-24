@@ -19,6 +19,7 @@ function installDom() {
   const document = {
     nodeType: 9, addEventListener() {}, removeEventListener() {},
     createElement(tag) { return new Element(tag, this); },
+    createElementNS(ns, tag) { const el = new Element(tag, this); el.namespaceURI = ns; return el; },
     createTextNode(text) { return { nodeType: 3, nodeValue: text, textContent: text, ownerDocument: this }; },
   };
   document.documentElement = document.createElement("html");

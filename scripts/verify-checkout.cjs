@@ -782,9 +782,34 @@ test("Guest cart checkout stays mounted after successful COD/VNPAY consumes all 
         }, []);
         return createElement("div", null, "Checkout form");
       } };
-      f.load("@/shared/api/client").api.defaults.adapter = async config => ({
-        data: { ...order(), paymentMethod }, status: 200, headers: {}, config,
-      });
+      f.load("@/shared/api/client").api.defaults.adapter = async config => {
+        if (config.url === "/api/checkout-sessions") {
+          const now = new Date();
+          return {
+            data: {
+              sessionId: "987654321012345690",
+              sourceType: "GUEST_CART",
+              status: "ACTIVE",
+              expiresAt: new Date(now.getTime() + 600_000).toISOString(),
+              serverTime: now.toISOString(),
+              subtotal: 200_000,
+              items: [{
+                productVariantId: item.productVariantId,
+                productName: "Sản phẩm",
+                variantSku: "SKU",
+                unitPrice: 100_000,
+                quantity: 2,
+                subtotal: 200_000,
+              }],
+              guestCheckoutToken: "guest-token-123",
+            },
+            status: 200,
+            headers: {},
+            config,
+          };
+        }
+        return { data: { ...order(), paymentMethod }, status: 200, headers: {}, config };
+      };
       const { CheckoutPage } = f.load("@/features/checkout/pages/CheckoutPage");
       const root = createRoot(dom.document.createElement("div"));
       let timeout;
@@ -801,4 +826,153 @@ test("Guest cart checkout stays mounted after successful COD/VNPAY consumes all 
     await new Promise(resolve => setImmediate(resolve));
     dom.restore();
   }
+});
+
+
+test("Đợt 2: Reservation API lưu guest token, gửi X-Guest-Checkout-Token + Idempotency-Key và parse 409 issues", async () => {
+  const { load, sessionStorage } = fixture();
+  const { api } = load("@/shared/api/client");
+  const checkoutApi = load("@/features/checkout/api");
+  const now = new Date();
+  const reservationPayload = {
+    sessionId: "987654321012345699",
+    sourceType: "GUEST_CART",
+    status: "ACTIVE",
+    expiresAt: new Date(now.getTime() + 600_000).toISOString(),
+    serverTime: now.toISOString(),
+    subtotal: 200_000,
+    items: [{
+      productVariantId: item.productVariantId,
+      productName: "Sản phẩm",
+      variantSku: "SKU-1",
+      unitPrice: 100_000,
+      quantity: 2,
+      subtotal: 200_000,
+    }],
+    guestCheckoutToken: "guest-secret-token-abc",
+  };
+
+  let capturedQuoteHeaders;
+  let capturedCheckoutHeaders;
+  let released = false;
+
+  api.defaults.adapter = async (config) => {
+    if (config.method === "post" && config.url === "/api/checkout-sessions") {
+      return { data: reservationPayload, status: 200, headers: {}, config };
+    }
+    if (config.method === "post" && config.url === `/api/checkout-sessions/${reservationPayload.sessionId}/quote`) {
+      capturedQuoteHeaders = config.headers;
+      return {
+        data: {
+          sessionId: reservationPayload.sessionId,
+          subtotal: 200_000,
+          shippingFee: 55_000,
+          couponCode: "SAVE",
+          couponValid: true,
+          couponMessage: "Voucher applied.",
+          discountAmount: 20_000,
+          totalPrice: 235_000,
+          expiresAt: reservationPayload.expiresAt,
+          serverTime: reservationPayload.serverTime,
+        },
+        status: 200,
+        headers: {},
+        config,
+      };
+    }
+    if (config.method === "post" && config.url === "/api/orders/checkout") {
+      capturedCheckoutHeaders = config.headers;
+      return { data: order(true), status: 200, headers: {}, config };
+    }
+    if (config.method === "delete" && config.url === `/api/checkout-sessions/${reservationPayload.sessionId}`) {
+      released = true;
+      return { data: "", status: 204, headers: {}, config };
+    }
+    throw new Error(`Unexpected request: ${config.method} ${config.url}`);
+  };
+
+  const guestSession = { userId: null, token: null };
+  const created = await checkoutApi.createCheckoutSession({ sourceType: "GUEST_CART", items: [item] }, guestSession);
+  assert.equal(created.sessionId, reservationPayload.sessionId);
+  assert.equal(sessionStorage.getItem("ec.checkout.guestToken"), "guest-secret-token-abc");
+
+  const quote = await checkoutApi.quoteCheckoutSession(
+    created.sessionId,
+    { shippingMethod: "EXPRESS", couponCode: "SAVE" },
+    guestSession,
+  );
+  assert.equal(quote.totalPrice, 235_000);
+  assert.equal(capturedQuoteHeaders.get("X-Guest-Checkout-Token"), "guest-secret-token-abc");
+
+  const payload = load("@/features/checkout/buildCheckoutRequest").buildCheckoutRequest({
+    ...input({ kind: "guestCart", items: [item] }),
+    checkoutSessionId: created.sessionId,
+    idempotencyKey: "idem-uuid-1",
+  });
+  await checkoutApi.placeOrder(payload, guestSession, { idempotencyKey: "idem-uuid-1" });
+  assert.equal(capturedCheckoutHeaders.get("X-Guest-Checkout-Token"), "guest-secret-token-abc");
+  assert.equal(capturedCheckoutHeaders.get("Idempotency-Key"), "idem-uuid-1");
+
+  await checkoutApi.releaseCheckoutSession(created.sessionId, guestSession);
+  assert.equal(released, true);
+
+  api.defaults.adapter = async (config) => {
+    const response = {
+      status: 409,
+      data: {
+        message: "Một số sản phẩm không đủ số lượng khả dụng để giữ chỗ.",
+        issues: [{
+          variantId: item.productVariantId,
+          productName: "iPhone 16 Pro",
+          requested: 2,
+          available: 0,
+          message: "Sản phẩm vừa được khách khác giữ chỗ thanh toán hoặc đã hết hàng.",
+        }],
+      },
+      headers: {},
+      config,
+    };
+    throw new axios.AxiosError("Conflict", "ERR_BAD_REQUEST", config, null, response);
+  };
+
+  await assert.rejects(
+    checkoutApi.createCheckoutSession({ sourceType: "GUEST_CART", items: [item] }, guestSession),
+    (err) => {
+      const issues = checkoutApi.extractReservationIssues(err);
+      assert.equal(err.status, 409);
+      assert.equal(issues.length, 1);
+      assert.equal(issues[0].available, 0);
+      return true;
+    },
+  );
+});
+
+test("Đợt 2: readCheckoutEntry khôi phục ?session=<id> khi F5 và ReservationCountdownBanner hiển thị đúng trạng thái", () => {
+  const { load } = fixture();
+  const { readCheckoutEntry } = load("@/features/checkout/entry");
+  assert.deepEqual(readCheckoutEntry("?session=987654321012345699", null), {
+    kind: "session",
+    sessionId: "987654321012345699",
+  });
+
+  const { ReservationCountdownBanner, formatCountdown } = load(
+    "@/features/checkout/components/ReservationCountdownBanner",
+  );
+  assert.equal(formatCountdown(582_000), "09:42");
+  assert.equal(formatCountdown(0), "00:00");
+
+  const now = new Date();
+  const activeHtml = renderToStaticMarkup(createElement(ReservationCountdownBanner, {
+    expiresAt: new Date(now.getTime() + 580_000).toISOString(),
+    serverTime: now.toISOString(),
+  }));
+  assert.match(activeHtml, /Sản phẩm đang được giữ riêng cho bạn trong/);
+
+  const expiredHtml = renderToStaticMarkup(createElement(ReservationCountdownBanner, {
+    expiresAt: new Date(now.getTime() - 10_000).toISOString(),
+    serverTime: now.toISOString(),
+    onReacquire() {},
+  }));
+  assert.match(expiredHtml, /Phiên giữ chỗ đã hết hạn/);
+  assert.match(expiredHtml, /Kiểm tra &amp; Giữ chỗ lại/);
 });
