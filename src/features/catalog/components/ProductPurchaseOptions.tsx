@@ -60,7 +60,9 @@ export function ProductPurchaseOptions({
   }, []);
 
   const selectedVariant =
-    variants.find((variant) => variant.id === selectedVariantId) ?? variants[0];
+    variants.find((variant) => variant.id === selectedVariantId) ??
+    variants.find((variant) => variant.stock > 0) ??
+    variants[0];
 
   const colorKey = findAttributeKey(variants, [
     "color",
@@ -106,8 +108,6 @@ export function ProductPurchaseOptions({
     key: string,
     value: string,
   ): string | undefined {
-    if (key === colorKey) return undefined;
-
     const candidates = getCandidates(key, value);
 
     if (candidates.length === 0) {

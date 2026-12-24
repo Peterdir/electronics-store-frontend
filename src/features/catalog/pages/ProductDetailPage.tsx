@@ -151,7 +151,9 @@ export function ProductDetailPage() {
 
   const effectiveVariantId = selectedVariantId ?? requestedVariantId;
   const selectedVariant =
-    variants.find((variant) => variant.id === effectiveVariantId) ?? variants[0];
+    variants.find((variant) => variant.id === effectiveVariantId) ??
+    variants.find((variant) => variant.stock > 0) ??
+    variants[0];
 
   const variantImages = [...(selectedVariant?.images ?? [])]
     .sort(
