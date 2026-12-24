@@ -1,9 +1,11 @@
-import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { qk } from "@/shared/api/queryKeys";
+import type { ID } from "@/shared/types/common";
 import { useGuestCart } from "@/features/cart/guestCart.store";
 import { useCartMerge } from "@/features/cart/cartMerge.store";
 import { withCartWrite } from "@/features/cart/cartWrite";
-import { placeOrder } from "./api";
+import { placeOrder, quoteCheckoutSession } from "./api";
+import type { ShippingMethod } from "./checkoutOptions";
 import { isCheckoutSessionCurrent } from "./session";
 import { saveConfirmation } from "./confirmation.storage";
 import type { CheckoutRequest, CheckoutSession, CheckoutSource } from "./types";
@@ -12,9 +14,48 @@ interface PlaceOrderVariables {
   payload: CheckoutRequest;
   session: CheckoutSession;
   source: CheckoutSource;
+  idempotencyKey?: string;
 }
 
 const pendingSessions = new Set<string>();
+
+export function useCheckoutSessionQuote({
+  sessionId,
+  session,
+  shippingMethod,
+  couponCode,
+  enabled,
+}: {
+  sessionId: ID | null | undefined;
+  session: CheckoutSession;
+  shippingMethod: ShippingMethod;
+  couponCode: string;
+  enabled: boolean;
+}) {
+  const trimmedCoupon = couponCode.trim();
+  return useQuery({
+    queryKey: [
+      "checkout-session-quote",
+      session.userId ?? "guest",
+      sessionId ?? null,
+      shippingMethod,
+      trimmedCoupon,
+    ],
+    enabled: Boolean(enabled && sessionId),
+    retry: false,
+    staleTime: 15_000,
+    queryFn: ({ signal }) =>
+      quoteCheckoutSession(
+        sessionId!,
+        {
+          shippingMethod,
+          ...(trimmedCoupon ? { couponCode: trimmedCoupon } : {}),
+        },
+        session,
+        signal,
+      ),
+  });
+}
 
 export function usePlaceOrder() {
   const queryClient = useQueryClient();
@@ -22,7 +63,7 @@ export function usePlaceOrder() {
   return useMutation({
     retry: false,
     networkMode: "always",
-    mutationFn: async ({ payload, session, source }: PlaceOrderVariables) => {
+    mutationFn: async ({ payload, session, source, idempotencyKey }: PlaceOrderVariables) => {
       const key = session.userId ?? "guest";
       if (pendingSessions.has(key)) throw new Error("Một yêu cầu đặt hàng đang được xử lý.");
       if (useCartMerge.getState().isMerging) throw new Error("Giỏ hàng đang được đồng bộ.");
@@ -30,7 +71,7 @@ export function usePlaceOrder() {
         pendingSessions.add(key);
 
         try {
-          const order = await placeOrder(payload, session);
+          const order = await placeOrder(payload, session, { idempotencyKey });
           if (!isCheckoutSessionCurrent(session)) {
             throw new Error("Đơn đã được tạo nhưng phiên mua hàng đã thay đổi. Hãy kiểm tra đơn trong tài khoản ban đầu.");
           }

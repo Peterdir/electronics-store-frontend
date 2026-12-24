@@ -54,21 +54,21 @@ export type CouponPreviewResult =
   | {
       status: "applied";
       code: string;
-      coupon: CustomerCoupon;
+      coupon?: CustomerCoupon;
       discountAmount: number;
       message: string;
     }
   | {
       status: "min-order-not-met";
       code: string;
-      coupon: CustomerCoupon;
+      coupon?: CustomerCoupon;
       discountAmount: 0;
       message: string;
     }
   | {
       status: "unavailable";
       code: string;
-      coupon: CustomerCoupon;
+      coupon?: CustomerCoupon;
       discountAmount: 0;
       message: string;
     }

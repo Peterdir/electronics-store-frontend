@@ -6,24 +6,28 @@ export interface ApiErrorBody {
     error?: string;
     message?: string;
     validationErrors?: Record<string, string>;
+    issues?: unknown[];
 }
 
 export class ApiError extends Error {
     readonly status: number;
     readonly code: string | undefined;
     readonly fieldErrors: Record<string, string> | undefined;
+    readonly issues: unknown[] | undefined;
 
     constructor(
         status: number,
         message: string,
         code?: string,
         fieldErrors?: Record<string, string>,
+        issues?: unknown[],
     ) {
         super(message);
         this.name = "ApiError";
         this.status = status;
         this.code = code;
         this.fieldErrors = fieldErrors;
+        this.issues = issues;
     }
 
     get isValidation(): boolean {
@@ -52,7 +56,6 @@ export async function normalizeError(err: unknown): Promise<ApiError> {
 
     const { status } = err.response;
 
-    // Proxy responses can contain technical text or HTML instead of API messages.
     if (status === 502 || status === 503) {
         return new ApiError(status, "Cửa hàng đang tạm thời gián đoạn. Vui lòng thử lại sau ít phút.");
     }
@@ -87,5 +90,6 @@ export async function normalizeError(err: unknown): Promise<ApiError> {
         body?.message || responseMessage || fallbackMessages[status] || "Không thể thực hiện yêu cầu. Vui lòng thử lại sau.",
         body?.error,
         body?.validationErrors,
+        Array.isArray(body?.issues) ? body.issues : undefined,
     );
 }

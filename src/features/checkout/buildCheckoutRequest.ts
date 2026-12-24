@@ -1,4 +1,5 @@
 import { z } from "zod";
+import type { ID } from "@/shared/types/common";
 import { PaymentMethod } from "@/shared/types/enums";
 import type { ShippingMethod } from "./checkoutOptions";
 import type { CheckoutAddress, CheckoutRequest, CheckoutSource } from "./types";
@@ -11,6 +12,8 @@ interface Input {
   couponCode: string;
   contactEmail: string;
   isGuest?: boolean;
+  checkoutSessionId?: ID;
+  idempotencyKey?: string;
 }
 
 export function buildCheckoutRequest(input: Input): CheckoutRequest {
@@ -58,6 +61,9 @@ export function buildCheckoutRequest(input: Input): CheckoutRequest {
     throw new Error("Email nhận thông tin đơn hàng không hợp lệ.");
   }
 
+  const checkoutSessionId = input.checkoutSessionId?.trim();
+  const idempotencyKey = input.idempotencyKey?.trim();
+
   return {
     ...address,
     shippingMethod: input.shippingMethod,
@@ -65,5 +71,7 @@ export function buildCheckoutRequest(input: Input): CheckoutRequest {
     ...(couponCode ? { couponCode } : {}),
     ...(contactEmail ? { contactEmail } : {}),
     ...(directItems ? { directItems } : {}),
+    ...(checkoutSessionId ? { checkoutSessionId } : {}),
+    ...(idempotencyKey ? { idempotencyKey } : {}),
   };
 }

@@ -10,6 +10,7 @@ export interface BuyNowSnapshot {
 }
 
 export type CheckoutEntry =
+  | { kind: "session"; sessionId: ID }
   | { kind: "cart"; startedUserId: ID | null }
   | {
       kind: "buyNow";
@@ -26,7 +27,13 @@ export function readCheckoutEntry(
   search: string,
   state: unknown,
 ): CheckoutEntry | null {
-  const source = new URLSearchParams(search).get("source");
+  const params = new URLSearchParams(search);
+  const sessionId = params.get("session")?.trim();
+  if (sessionId) {
+    return { kind: "session", sessionId };
+  }
+
+  const source = params.get("source");
 
   if (!isRecord(state) || !("startedUserId" in state)) return null;
 
