@@ -6,6 +6,7 @@ import { useCartMerge } from "@/features/cart/cartMerge.store";
 import { withCartWrite } from "@/features/cart/cartWrite";
 import { placeOrder, quoteCheckoutSession } from "./api";
 import type { ShippingMethod } from "./checkoutOptions";
+import { clearActiveReservation } from "./reservation.storage";
 import { isCheckoutSessionCurrent } from "./session";
 import { saveConfirmation } from "./confirmation.storage";
 import type { CheckoutRequest, CheckoutSession, CheckoutSource } from "./types";
@@ -72,6 +73,7 @@ export function usePlaceOrder() {
 
         try {
           const order = await placeOrder(payload, session, { idempotencyKey });
+          clearActiveReservation();
           if (!isCheckoutSessionCurrent(session)) {
             throw new Error("Đơn đã được tạo nhưng phiên mua hàng đã thay đổi. Hãy kiểm tra đơn trong tài khoản ban đầu.");
           }

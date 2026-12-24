@@ -2,6 +2,7 @@ import { AnimatePresence } from "motion/react"
 import { Outlet, useLocation } from "react-router"
 import { StorefrontFooter } from "./StorefrontFooter"
 import { StorefrontHeader } from "./StorefrontHeader"
+import { ActiveReservationBanner } from "@/features/checkout/components/ActiveReservationBanner";
 import { CompareTray } from "@/features/catalog/components/CompareTray";
 import { useCompare } from "@/features/catalog/compare.store";
 import { useCallback, useRef } from "react";
@@ -34,6 +35,8 @@ export function StorefrontLayout() {
             />
 
             <StorefrontHeader />
+
+            <ActiveReservationBanner />
 
             <main className="mx-auto w-full max-w-[1400px] flex-1 px-4 py-5 sm:px-6 sm:py-6 lg:px-8">
                 <Outlet />

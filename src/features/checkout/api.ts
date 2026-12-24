@@ -1,7 +1,12 @@
 import { api } from "@/shared/api/client";
 import { ApiError } from "@/shared/api/errors";
 import type { ID } from "@/shared/types/common";
-import { readGuestCheckoutToken, saveGuestCheckoutToken } from "./reservation.storage";
+import {
+  clearActiveReservation,
+  readGuestCheckoutToken,
+  saveActiveReservation,
+  saveGuestCheckoutToken,
+} from "./reservation.storage";
 import { isCheckoutSessionCurrent } from "./session";
 import {
   checkoutReservationSessionSchema,
@@ -57,6 +62,18 @@ export async function createCheckoutSession(
   if (session.userId === null && result.data.guestCheckoutToken) {
     saveGuestCheckoutToken(result.data.guestCheckoutToken);
   }
+  if (result.data.status === "ACTIVE") {
+    const parsedServer = Date.parse(result.data.serverTime);
+    saveActiveReservation({
+      sessionId: result.data.sessionId,
+      userId: session.userId,
+      expiresAt: result.data.expiresAt,
+      serverTime: result.data.serverTime,
+      clockOffsetMs: Number.isFinite(parsedServer) ? parsedServer - Date.now() : 0,
+      itemCount: result.data.items.reduce((sum, item) => sum + item.quantity, 0),
+      subtotal: result.data.subtotal,
+    });
+  }
   return result.data;
 }
 
@@ -75,6 +92,20 @@ export async function getCheckoutSession(
   const result = checkoutReservationSessionSchema.safeParse(response.data);
   if (!result.success) {
     throw new ApiError(0, "Dữ liệu phiên giữ chỗ không hợp lệ.");
+  }
+  if (result.data.status === "ACTIVE") {
+    const parsedServer = Date.parse(result.data.serverTime);
+    saveActiveReservation({
+      sessionId: result.data.sessionId,
+      userId: session.userId,
+      expiresAt: result.data.expiresAt,
+      serverTime: result.data.serverTime,
+      clockOffsetMs: Number.isFinite(parsedServer) ? parsedServer - Date.now() : 0,
+      itemCount: result.data.items.reduce((sum, item) => sum + item.quantity, 0),
+      subtotal: result.data.subtotal,
+    });
+  } else {
+    clearActiveReservation();
   }
   return result.data;
 }
@@ -105,11 +136,18 @@ export async function releaseCheckoutSession(
   sessionId: ID,
   session: CheckoutSession,
 ): Promise<void> {
-  if (!isCheckoutSessionCurrent(session)) return;
-  await api.delete(`/api/checkout-sessions/${sessionId}`, {
-    headers: guestHeaders(session),
-    meta: { noPublicRetry: true, checkoutSession: session },
-  });
+  if (!isCheckoutSessionCurrent(session)) {
+    clearActiveReservation();
+    return;
+  }
+  try {
+    await api.delete(`/api/checkout-sessions/${sessionId}`, {
+      headers: guestHeaders(session),
+      meta: { noPublicRetry: true, checkoutSession: session },
+    });
+  } finally {
+    clearActiveReservation();
+  }
 }
 
 export async function placeOrder(
