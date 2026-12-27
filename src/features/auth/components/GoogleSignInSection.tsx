@@ -169,7 +169,7 @@ export function GoogleSignInSection({ mode }: GoogleSignInSectionProps) {
       theme,
       size: "large",
       text: mode === "register" ? "signup_with" : "signin_with",
-      shape: "rectangular",
+      shape: "pill",
       logo_alignment: "center",
       width: buttonWidth,
       locale: "vi",
@@ -235,9 +235,10 @@ export function GoogleSignInSection({ mode }: GoogleSignInSectionProps) {
 
         <div
           ref={buttonContainerRef}
+          style={{ colorScheme: "light" }}
           className={
             scriptState === "ready"
-              ? `flex w-full justify-center transition-opacity ${
+              ? `flex w-full justify-center [color-scheme:light] [&_iframe]:[color-scheme:light] transition-opacity ${
                   googleLogin.isPending
                     ? "pointer-events-none opacity-45"
                     : "opacity-100"
